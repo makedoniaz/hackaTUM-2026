@@ -1,0 +1,243 @@
+const WS_URL = "ws://localhost:8000/ws/session";
+const FRAME_INTERVAL_MS = 400; // 2.5 FPS
+const MAX_VIDEO_WIDTH = 960;
+const JPEG_QUALITY = 0.7;
+const MAX_VIDEO_B64_CHARS = 1_500_000;
+const MAX_AUDIO_B64_CHARS = 350_000;
+
+const captureBadge = document.getElementById("capture-badge");
+const wsStatusEl = document.getElementById("ws-status");
+const frameCountEl = document.getElementById("frame-count");
+const audioCountEl = document.getElementById("audio-count");
+const errorMsgEl = document.getElementById("error-msg");
+const reconnectBtn = document.getElementById("reconnect-btn");
+const endBtn = document.getElementById("end-btn");
+const videoEl = document.getElementById("capture-video");
+
+const canvas = document.createElement("canvas");
+const ctx = canvas.getContext("2d");
+
+let mediaStream = null;
+let audioCtx = null;
+let workletNode = null;
+let frameTimer = null;
+let ws = null;
+let frameCount = 0;
+let audioCount = 0;
+
+function setError(message) {
+  if (!message) {
+    errorMsgEl.hidden = true;
+    errorMsgEl.textContent = "";
+    return;
+  }
+  errorMsgEl.hidden = false;
+  errorMsgEl.textContent = message;
+}
+
+function arrayBufferToBase64(buffer) {
+  const bytes = new Uint8Array(buffer);
+  let binary = "";
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
+}
+
+function connectWebSocket() {
+  if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
+    return;
+  }
+
+  wsStatusEl.textContent = "Connecting...";
+  reconnectBtn.hidden = true;
+  ws = new WebSocket(WS_URL);
+
+  ws.addEventListener("open", () => {
+    wsStatusEl.textContent = "Connected";
+    reconnectBtn.hidden = true;
+  });
+
+  ws.addEventListener("message", (event) => {
+    try {
+      const msg = JSON.parse(event.data);
+      if (msg.type === "error") {
+        console.warn("Backend WS error:", msg);
+      }
+    } catch {
+      // Ignore malformed server message.
+    }
+  });
+
+  ws.addEventListener("close", () => {
+    wsStatusEl.textContent = "Disconnected";
+    if (mediaStream) reconnectBtn.hidden = false;
+  });
+
+  ws.addEventListener("error", () => {
+    wsStatusEl.textContent = "Unavailable (localhost:8000)";
+    if (mediaStream) reconnectBtn.hidden = false;
+  });
+}
+
+function sendJson(payload) {
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify(payload));
+  }
+}
+
+function captureAndSendFrame() {
+  if (!videoEl.videoWidth || !videoEl.videoHeight) return;
+
+  const targetWidth = Math.min(MAX_VIDEO_WIDTH, videoEl.videoWidth);
+  const targetHeight = Math.round(videoEl.videoHeight * (targetWidth / videoEl.videoWidth));
+  if (canvas.width !== targetWidth || canvas.height !== targetHeight) {
+    canvas.width = targetWidth;
+    canvas.height = targetHeight;
+  }
+
+  ctx.drawImage(videoEl, 0, 0, targetWidth, targetHeight);
+  const dataUrl = canvas.toDataURL("image/jpeg", JPEG_QUALITY);
+  const prefix = "data:image/jpeg;base64,";
+  if (!dataUrl.startsWith(prefix)) return;
+
+  const dataB64 = dataUrl.slice(prefix.length);
+  if (dataB64.length > MAX_VIDEO_B64_CHARS) return;
+
+  frameCount += 1;
+  frameCountEl.textContent = String(frameCount);
+  sendJson({
+    type: "video_frame",
+    timestamp_ms: Date.now(),
+    data_b64: dataB64,
+  });
+}
+
+async function startCapture(streamId) {
+  await stopCapture(false);
+  setError("");
+  frameCount = 0;
+  audioCount = 0;
+  frameCountEl.textContent = "0";
+  audioCountEl.textContent = "0";
+
+  try {
+    mediaStream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        mandatory: {
+          chromeMediaSource: "tab",
+          chromeMediaSourceId: streamId,
+        },
+      },
+      video: {
+        mandatory: {
+          chromeMediaSource: "tab",
+          chromeMediaSourceId: streamId,
+        },
+      },
+    });
+
+    // AudioContext loopback keeps the captured tab audible to the user.
+    audioCtx = new AudioContext();
+    const source = audioCtx.createMediaStreamSource(mediaStream);
+    source.connect(audioCtx.destination);
+
+    await audioCtx.audioWorklet.addModule("pcm-worklet.js");
+    workletNode = new AudioWorkletNode(audioCtx, "pcm-16k-processor");
+    workletNode.port.onmessage = (event) => {
+      const dataB64 = arrayBufferToBase64(event.data);
+      if (dataB64.length > MAX_AUDIO_B64_CHARS) return;
+      audioCount += 1;
+      audioCountEl.textContent = String(audioCount);
+      sendJson({
+        type: "audio_chunk",
+        timestamp_ms: Date.now(),
+        sample_rate: 16000,
+        data_b64: dataB64,
+      });
+    };
+    source.connect(workletNode);
+
+    videoEl.srcObject = mediaStream;
+    await videoEl.play();
+
+    connectWebSocket();
+    frameTimer = setInterval(captureAndSendFrame, FRAME_INTERVAL_MS);
+
+    captureBadge.textContent = "Capturing";
+    captureBadge.className = "badge badge-live";
+    endBtn.disabled = false;
+  } catch (err) {
+    setError(err?.message || "Failed to start tab capture.");
+    await stopCapture(false);
+  }
+}
+
+async function stopCapture(sendEndSession = true) {
+  if (frameTimer) {
+    clearInterval(frameTimer);
+    frameTimer = null;
+  }
+
+  if (sendEndSession) {
+    sendJson({ type: "end_session" });
+  }
+
+  if (workletNode) {
+    workletNode.disconnect();
+    workletNode = null;
+  }
+
+  if (audioCtx) {
+    await audioCtx.close().catch(() => {});
+    audioCtx = null;
+  }
+
+  if (mediaStream) {
+    mediaStream.getTracks().forEach((track) => track.stop());
+    mediaStream = null;
+  }
+
+  videoEl.srcObject = null;
+
+  if (ws) {
+    ws.close();
+    ws = null;
+  }
+
+  captureBadge.textContent = "Idle";
+  captureBadge.className = "badge badge-idle";
+  wsStatusEl.textContent = "Disconnected";
+  reconnectBtn.hidden = true;
+  endBtn.disabled = true;
+}
+
+endBtn.addEventListener("click", () => {
+  stopCapture(true);
+});
+
+reconnectBtn.addEventListener("click", () => {
+  connectWebSocket();
+});
+
+chrome.runtime.onMessage.addListener((message) => {
+  if (message?.type === "START_CAPTURE" && message.streamId) {
+    startCapture(message.streamId);
+  }
+});
+
+(async function init() {
+  const { pendingCapture, captureError } = await chrome.storage.session.get([
+    "pendingCapture",
+    "captureError",
+  ]);
+  if (captureError) {
+    setError(captureError);
+    await chrome.storage.session.remove("captureError");
+  }
+  if (pendingCapture?.streamId) {
+    await chrome.storage.session.remove("pendingCapture");
+    await startCapture(pendingCapture.streamId);
+  }
+})();
