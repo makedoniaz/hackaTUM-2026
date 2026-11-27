@@ -86,7 +86,9 @@ We are building a **100% local, privacy-first Cognitive Memory Engine** designed
 
 ### Frontend Thin Client (Chrome Extension)
 * **Standard:** Chrome Manifest V3 (`manifest.json`).
-* **UI:** Zero-build Vanilla HTML/CSS/JS (zero bundler friction, strict MV3 CSP compliant) rendered inside the Chrome **Side Panel API** (`chrome.sidePanel`).
+* **UI:** Zero-build Vanilla HTML/CSS/JS (zero bundler friction, strict MV3 CSP compliant):
+  * **In-Call HUD:** Lightweight **Content Script + Shadow DOM** overlay injected directly over the video call tab (Google Meet / `/demo`), rendering peripheral Dark Smoked Apple Liquid Glass cards without obstructing the caller's face.
+  * **Capture & Telemetry Host:** Chrome **Side Panel API** (`chrome.sidePanel`) hosting `tabCapture` media streams, `AudioContext` loopback, and the collapsible "Under the Hood" telemetry panel.
 * **Media Capture:** `chrome.tabCapture.getMediaStreamId()` triggered from the background service worker (capturing remote tab audio only), consumed via `navigator.mediaDevices.getUserMedia()` inside the Side Panel, with `AudioWorklet` streaming 16 kHz mono PCM.
 
 ### Caregiver Dashboard
@@ -228,11 +230,18 @@ We are building a **100% local, privacy-first Cognitive Memory Engine** designed
 
 ---
 
-## 7. Dementia-First UX Design Guidelines
-* **Calm Visual Hierarchy:** Warm off-white or soft dark slate background, high-contrast text (minimum `20px` body, `32px` name header), generous padding.
+## 7. Dementia-First UX Design Guidelines (Dark Smoked Liquid Glass HUD)
+* **Peripheral Spatial Layout (Never Cover the Face):**
+  * **Top-Left:** Floating identity pill (`LK` initials badge, `32px` name, relationship + `last_spoken_human`).
+  * **Bottom-Left:** Floating contextual fact card (`20px+` body text) with a subtle warm amber indicator dot when triggered.
+  * **Bottom-Right:** Low-contrast `End Call` pill + subtle gear icon for the "Under the Hood" telemetry toggle (also accessible in the Side Panel).
+* **Translucent Dark Smoked Apple Liquid Glass Recipe (Pure CSS):**
+  * More translucent smoked slate tint (`rgba(15, 18, 24, 0.54)`) layered with `linear-gradient(135deg, rgba(255,255,255,0.16), rgba(255,255,255,0.04))` and `backdrop-filter: blur(28px) saturate(180%)`.
+  * Specular rim: `1px solid rgba(255, 255, 255, 0.24)` + `box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 20px 50px rgba(0, 0, 0, 0.35)`.
+  * High-contrast white typography with subtle `text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45)` so text stays crisp over moving video backgrounds.
 * **Zero Tech Clutter:** Never show bounding boxes, confidence scores, or scrolling live transcripts in the default patient view.
-* **Gentle Transitions:** Smooth 500ms fade-in/fade-out when a person or triggered fact card appears.
-* **Judge Telemetry Toggle:** A subtle, low-contrast gear/terminal icon in the bottom corner that expands an **"Under the Hood"** panel displaying live `vision_latency_ms`, `asr_latency_ms`, active WebSocket status, and the `100% LOCAL — NO CLOUD` badge.
+* **Gentle Transitions:** Smooth `500ms cubic-bezier(0.22, 1, 0.36, 1)` fade/rise when a person or triggered fact card appears.
+* **Judge Telemetry Toggle:** A subtle, low-contrast gear/terminal icon that expands an **"Under the Hood"** panel displaying live `vision_latency_ms`, `asr_latency_ms`, active WebSocket status, and the `100% LOCAL — NO CLOUD` badge.
 
 ---
 
