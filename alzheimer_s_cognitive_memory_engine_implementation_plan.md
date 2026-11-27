@@ -1,0 +1,270 @@
+# Project Implementation Plan: Local Cognitive Memory Engine (hackaTUM — IMC IM-CHANGE)
+
+## 1. Executive Summary & Positioning
+We are building a **100% local, privacy-first Cognitive Memory Engine** designed to assist people living with Alzheimer's and dementia during live conversations. 
+
+* **Core Architecture Philosophy:** We are *not* building a standalone video-call app or a tightly coupled browser plugin. We are building a **hardware-agnostic local inference backend** that ingests raw video/audio streams and emits structured, calm context events over a standardized WebSocket API.
+* **Phase 1 Thin Client (Hackathon MVP):** A Chrome Extension (Manifest V3 Side Panel) that overlays existing browser-based video calls (Google Meet, Zoom Web, Jitsi) with zero learning curve for the patient.
+* **Future Hardware Roadmap (Phase 2 & 3):** The exact same local backend architecture scales to a smartphone companion app (in-person visits) and smart glasses (e.g., Android XR, Meta Wearables SDK, Even Realities G2), where the glasses act as a thin sensor/display client and the patient's pocket smartphone or home hub runs the local compute.
+* **IMC IM-CHANGE Alignment:**
+  * **Technical Solution:** Low-latency, 100% on-device multimodal pipeline (local vision embeddings + local rolling ASR + deterministic entity matching) with strict client/server decoupling.
+  * **Impact (Reach + Depth):** Zero specialized hardware required today; designed for free distribution through eligible non-profit partners (e.g., *Deutsche Alzheimer Gesellschaft e.V.*). Deep dementia-first UX plus caregiver-in-the-loop safety.
+  * **Presentation:** Live real-time video call demo on stage with a collapsible "Under the Hood" latency/privacy telemetry panel for engineering judges.
+
+---
+
+## 2. System Architecture
+
+```text
++-------------------------------------------------------------------+
+|               THIN CLIENT (Chrome Extension MV3)                  |
+|                                                                   |
+|  [Video Call Tab] --(chrome.tabCapture)--> [Side Panel / Capture] |
+|                                                |   |              |
+|                  (AudioContext Loopback) <-----+   |              |
+|                  (Keeps call audible)              |              |
+|                                                    v              |
+|                  [Calm Dementia-First UI] <--- WebSocket --->     |
+|                  [Telemetry Debug Toggle]   ws://localhost:8000   |
++-------------------------------------------------------------------+
+                                                     |
+                     (100% Localhost — Zero Cloud)   |
+                                                     v
++-------------------------------------------------------------------+
+|           LOCAL COGNITIVE MEMORY ENGINE (Python / FastAPI)        |
+|                                                                   |
+|  +-----------------------+      +------------------------------+  |
+|  | Vision Pipeline       |      | Audio Context Pipeline       |  |
+|  | - Frame Decoder       |      | - Rolling 2-3s Audio Buffer  |  |
+|  | - InsightFace (ONNX)  |      | - faster-whisper (Local ASR) |  |
+|  | - SELF-Face Filter    |      | - Deterministic Keyword/NER  |  |
+|  | - Temporal Smoothing  |      |   Matcher vs Active Profile  |  |
+|  +-----------+-----------+      +---------------+--------------+  |
+|              |                                  |                 |
+|              +----------------+-----------------+                 |
+|                               v                                   |
+|                   [Context State Manager]                         |
+|                   (Emits ContextEvent JSON)                       |
+|                               |                                   |
+|  +----------------------------+--------------------------------+  |
+|  | Post-Call Pipeline & Local Storage (SQLite + JSON)          |  |
+|  | - Stores Face Embeddings ONLY (no raw photos)               |  |
+|  | - End-of-call Local LLM Summary -> Pending Caregiver Queue  |  |
+|  | - Raw Transcript Immediately Discarded                      |  |
+|  +-------------------------------------------------------------+  |
++-------------------------------------------------------------------+
+                                ^
+                                | (Local REST API: http://localhost:8000)
+                                v
++-------------------------------------------------------------------+
+|               CAREGIVER DASHBOARD (Local Web UI)                  |
+|  - Enroll Family Members (Photos -> Embeddings, Facts, Prompts)   |
+|  - Enroll Patient as "SELF" (Prevents self-view false triggers)   |
+|  - Approve / Edit / Dismiss Post-Call Suggested Memory Updates    |
++-------------------------------------------------------------------+
+```
+
+---
+
+## 3. Privacy & Safety Principles
+1. **Zero-Cloud Biometrics:** All video frames and audio chunks stay strictly in RAM on the local machine and are discarded immediately after inference.
+2. **Embeddings Only:** During enrollment, uploaded photos are converted into mathematical vector embeddings (e.g., 512-d float vectors) and the raw images are deleted (except a single optional small avatar thumbnail if desired for the UI).
+3. **Opt-In Family Circle Only:** Unrecognized faces are completely ignored—never logged, stored, or tracked.
+4. **Caregiver-in-the-Loop (Anti-Hallucination):** No AI-generated fact is ever auto-written into a dementia patient's profile. Post-call extracted updates must be explicitly approved by a caregiver.
+
+---
+
+## 4. Tech Stack
+
+### Backend (Local Server)
+* **Framework:** Python 3.11+, FastAPI, Uvicorn (async WebSockets + REST).
+* **Face Detection & Recognition:** `insightface` (`buffalo_sc` or `buffalo_l` via `onnxruntime` for fast CPU/Metal/CUDA inference).
+* **Live Speech-to-Text:** `faster-whisper` (`tiny.en` or `base`, int8 quantized for low-latency CPU inference).
+* **Post-Call Fact Extraction:** Local LLM via Ollama (e.g., `llama3.2:3b` or `qwen2.5:3b`) outputting strict JSON schema.
+* **Database:** SQLite (`sqlite3` or `SQLAlchemy`) + `numpy` for cosine similarity matching over local embeddings.
+
+### Frontend Thin Client (Chrome Extension)
+* **Standard:** Chrome Manifest V3 (`manifest.json`).
+* **UI:** React + Tailwind CSS (or lightweight vanilla HTML/CSS/JS to minimize build friction) rendered inside the Chrome **Side Panel API** (`chrome.sidePanel`).
+* **Media Capture:** `chrome.tabCapture.getMediaStreamId()` triggered from the background service worker, consumed via `navigator.mediaDevices.getUserMedia()` inside the Side Panel.
+
+### Caregiver Dashboard
+* **UI:** Simple React or Jinja2/HTML page served directly by FastAPI at `http://localhost:8000/caregiver`.
+
+---
+
+## 5. Data Models & API Contracts
+
+### 5.1 Local Database Schema (SQLite)
+* **`profiles`**
+  * `id` (UUID, PK)
+  * `name` (TEXT, e.g., "Lukas")
+  * `relationship` (TEXT, e.g., "Your Grandson")
+  * `is_self` (BOOLEAN — `True` for the patient so self-view is ignored)
+  * `last_spoken` (TIMESTAMP)
+  * `conversation_starters` (JSON array of strings)
+  * `embeddings` (BLOB / JSON array of normalized 512-d vectors)
+* **`facts`**
+  * `id` (UUID, PK)
+  * `profile_id` (UUID, FK -> `profiles.id`)
+  * `trigger_keywords` (JSON array of lowercase strings, e.g., `["max", "dog", "puppy"]`)
+  * `display_text` (TEXT, e.g., "Max is Lukas's Golden Retriever")
+  * `category` (TEXT, e.g., "pet", "work", "family", "location")
+* **`pending_updates`**
+  * `id` (UUID, PK)
+  * `profile_id` (UUID, FK -> `profiles.id`)
+  * `suggested_fact` (TEXT)
+  * `suggested_keywords` (JSON array)
+  * `status` (ENUM: `pending`, `approved`, `dismissed`)
+  * `created_at` (TIMESTAMP)
+
+### 5.2 WebSocket Contract (`ws://localhost:8000/ws/session`)
+
+#### Client -> Server Messages
+1. **Video Frame (sent at 2–3 FPS, JPEG compressed, max width 640px):**
+   ```json
+   {
+     "type": "video_frame",
+     "timestamp_ms": 1732740000000,
+     "data_b64": "<base64_jpeg>"
+   }
+   ```
+2. **Audio Chunk (sent every 2–3 seconds, PCM 16kHz mono or WebM/Opus):**
+   ```json
+   {
+     "type": "audio_chunk",
+     "timestamp_ms": 1732740002500,
+     "data_b64": "<base64_audio>"
+   }
+   ```
+3. **Session Control:**
+   ```json
+   {
+     "type": "end_session"
+   }
+   ```
+
+#### Server -> Client Messages (`ContextEvent`)
+```json
+{
+  "type": "context_update",
+  "active_people": [
+    {
+      "profile_id": "uuid-1",
+      "name": "Lukas",
+      "relationship": "Your Grandson",
+      "last_spoken_human": "3 days ago",
+      "conversation_starters": ["Ask about his new apartment in Berlin"],
+      "highlighted_facts": [
+        {
+          "fact_id": "fact-42",
+          "display_text": "Max is Lukas's Golden Retriever",
+          "triggered_by": "max",
+          "expires_in_ms": 15000
+        }
+      ]
+    }
+  ],
+  "telemetry": {
+    "vision_latency_ms": 34,
+    "asr_latency_ms": 180,
+    "processing_mode": "100% LOCAL (ON-DEVICE)",
+    "faces_detected": 2,
+    "self_filtered": true
+  }
+}
+```
+
+### 5.3 Caregiver REST Endpoints
+* `GET /api/profiles` — List all enrolled family members + facts.
+* `POST /api/profiles` — Create profile + upload 1–3 photos (extract embeddings, discard raw photos).
+* `POST /api/profiles/{id}/facts` — Add a fact + trigger keywords.
+* `GET /api/pending-updates` — List post-call candidate facts awaiting review.
+* `POST /api/pending-updates/{id}/approve` — Promote candidate fact to `facts` table (with optional caregiver text edits).
+* `POST /api/pending-updates/{id}/dismiss` — Delete candidate fact.
+
+---
+
+## 6. Key Engineering Implementation Details
+
+### 6.1 Chrome MV3 Audio Loopback & Capture
+* **Critical Gotcha:** Calling `chrome.tabCapture` mutes the target tab's audio playback by default.
+* **Required Fix:** Inside the Side Panel capturing the `MediaStream`, immediately route the audio track back to the user's speakers:
+  ```javascript
+  const audioCtx = new AudioContext();
+  const source = audioCtx.createMediaStreamSource(stream);
+  source.connect(audioCtx.destination);
+  ```
+* **Frame Extraction:** Attach the captured `MediaStream` to a hidden `<video>` element, draw onto an offscreen `<canvas>` (scaled to 640px width) every 350–500ms, encode as `image/jpeg` (quality `0.7`), and send over WebSocket.
+
+### 6.2 Vision Pipeline & Temporal Smoothing
+* Run InsightFace detection + embedding extraction on each frame.
+* Compute cosine similarity against all stored embeddings in RAM (threshold `~0.45–0.50`, tune during testing).
+* **Self-View Filtering:** Any match against a profile where `is_self == True` is silently dropped.
+* **Anti-Flicker State Machine:**
+  * **Entry Hysteresis:** Require **2–3 consecutive matching frames** (~1 second) before adding a person to `active_people`.
+  * **Exit Grace Period:** Keep a recognized person in `active_people` for **8–10 seconds** after they leave the frame or turn their head so the UI remains calm and steady.
+
+### 6.3 Live Audio Context Matching
+* Maintain a rolling in-memory transcript buffer for the active session.
+* As each 2–3s audio chunk is transcribed by `faster-whisper`:
+  * Normalize text (lowercase, strip punctuation).
+  * Run fast deterministic substring/fuzzy matching against the `trigger_keywords` of all currently `active_people`.
+  * When matched, surface that fact in `highlighted_facts` for 15 seconds with a gentle fade-in animation.
+  * Append transcribed text to the temporary session transcript buffer (RAM only).
+
+### 6.4 Post-Call Fact Extraction
+* Triggered on `end_session` (or WebSocket disconnect after a session >15 seconds).
+* Pass the temporary session transcript + existing known facts for the detected participants to the local LLM with a strict JSON prompt:
+  * *"Extract up to 3 concrete, new personal life updates mentioned in this conversation that are NOT already in the known facts list. Return JSON array of `{profile_id, suggested_fact, suggested_keywords}`. If none, return `[]`."*
+* Save results into `pending_updates`, update `last_spoken` timestamps, and immediately clear the raw transcript from RAM.
+
+---
+
+## 7. Dementia-First UX Design Guidelines
+* **Calm Visual Hierarchy:** Warm off-white or soft dark slate background, high-contrast text (minimum `20px` body, `32px` name header), generous padding.
+* **Zero Tech Clutter:** Never show bounding boxes, confidence scores, or scrolling live transcripts in the default patient view.
+* **Gentle Transitions:** Smooth 500ms fade-in/fade-out when a person or triggered fact card appears.
+* **Judge Telemetry Toggle:** A subtle, low-contrast gear/terminal icon in the bottom corner that expands an **"Under the Hood"** panel displaying live `vision_latency_ms`, `asr_latency_ms`, active WebSocket status, and the `100% LOCAL — NO CLOUD` badge.
+
+---
+
+## 8. Hackathon Sprint Roadmap (36 Hours)
+
+### Phase 1: Skeleton & Contracts (Hours 0–6)
+* Initialize FastAPI repo + SQLite schema + Caregiver REST endpoints.
+* Initialize Chrome MV3 extension boilerplate (`manifest.json`, `background.js`, Side Panel UI).
+* Verify `chrome.tabCapture` + `AudioContext` loopback works on a live Google Meet tab.
+* Verify WebSocket echo between Side Panel and FastAPI.
+
+### Phase 2: Vision & Identity Core (Hours 6–14)
+* Integrate `insightface` + `onnxruntime` in backend.
+* Build enrollment endpoint (image -> 512-d embedding -> SQLite).
+* Implement cosine matching, `SELF` filtering, and temporal smoothing state machine.
+* Connect Side Panel video frame capture to backend and render live person cards.
+
+### Phase 3: Live Audio Context & Post-Call Loop (Hours 14–22)
+* Stream audio chunks from Side Panel to backend and run `faster-whisper`.
+* Implement deterministic keyword matching against active person's facts.
+* Wire up `end_session` -> local LLM extraction -> `pending_updates` table.
+* Build the Caregiver Dashboard UI (enroll family + approve/edit/dismiss pending updates).
+
+### Phase 4: UX Polish, Telemetry & Demo Hardening (Hours 22–30)
+* Polish Side Panel into a calm, dementia-friendly interface.
+* Add the collapsible "Under the Hood" latency/privacy panel for IMC judges.
+* **Create Offline Demo Fallback:** Record a 60-second mock video call (with a teammate speaking clear trigger words like *"Max"* and mentioning a new update like *"I'm moving to Munich next month"*) and verify the extension captures it seamlessly from a local browser tab with Wi-Fi turned off.
+
+### Phase 5: Pitch & Rehearsal (Hours 30–36)
+* Rehearse the 3-minute pitch:
+  1. Human story (15s)
+  2. Live video-call demo + triggered fact card + telemetry toggle (90s)
+  3. Caregiver approval loop (20s)
+  4. Architecture & Smart Glasses roadmap + Non-profit impact (45s)
+
+---
+
+## 9. Suggested Next Steps for Claude Refinement
+When sending this plan to Claude, ask it to:
+1. Generate the exact `manifest.json`, `background.js`, and Side Panel media capture + `AudioContext` loopback code for Chrome MV3.
+2. Scaffold the FastAPI project structure with async WebSocket handling so `insightface` and `faster-whisper` run in non-blocking thread pools (`asyncio.to_thread`).
+3. Verify the exact audio encoding format from `MediaRecorder` / `AudioWorklet` to feed cleanly into `faster-whisper` without FFmpeg subprocess overhead.
