@@ -8,6 +8,12 @@ chrome.action.onClicked.addListener(async (tab) => {
     const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tab.id });
     await openPanelPromise;
 
+    // Inject the Shadow DOM Liquid Glass HUD into the active call tab.
+    await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      files: ["hud.js"],
+    }).catch((err) => console.warn("HUD injection skipped:", err));
+
     const payload = {
       tabId: tab.id,
       streamId,
