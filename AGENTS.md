@@ -4,15 +4,16 @@ Project, architecture and stack: see `alzheimer_s_cognitive_memory_engine_implem
 Stack/run/test commands are decided there; once settled, fill in the **Project commands** section below.
 
 ## Project commands
-<!-- TODO (humans): fill in after the stack is agreed -->
-- Run: _TBD_
-- Test: _TBD_   <- required to pass before any merge
-- Lint/format: _TBD_
+Planned; ticket #1 creates them. Update this section if the scaffold differs. Backend uses a Python 3.11 venv in `backend/.venv` (the machine default `python` is 3.14; don't use it).
+- Run: `cd backend && .venv/Scripts/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000`
+- Test: `cd backend && .venv/Scripts/python -m pytest`   <- required to pass before any merge (includes the replay test over the recorded clip)
+- Lint/format: _TBD_ (no linter added until a ticket says so)
+- Extension: load `extension/` unpacked via `chrome://extensions` (no build step).
 
 ## Ownership
-<!-- TODO (humans): map directories to teams once the layout is agreed -->
 - `contracts/` — shared interfaces (API/WebSocket schema, data models). Changes need their own ticket.
-- Other directories: _TBD (team-a / team-b)_
+- `backend/`, `scripts/` — team-a (Person A, backend).
+- `extension/`, `dashboard/` — team-b (Person B, extension + caregiver dashboard).
 
 ## Tickets = GitHub Issues
 Each issue has: Goal, Acceptance criteria, Scope (files it may touch), `Blocked by #N`.
