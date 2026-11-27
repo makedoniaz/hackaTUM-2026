@@ -6,3 +6,4 @@ Change only via a dedicated ticket labelled `contracts`, and comment on the issu
 ## Files
 - [`api_and_ws.md`](./api_and_ws.md) — WebSocket (`ws://localhost:8000/ws/session`) and Caregiver REST API (`http://localhost:8000/api/...`) contracts.
 - [`schema.sql`](./schema.sql) — SQLite DDL (`profiles`, `facts`, `pending_updates`).
+- [`ws_messages.schema.json`](./ws_messages.schema.json) — machine-readable JSON Schema for all WebSocket messages.

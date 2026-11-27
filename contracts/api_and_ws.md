@@ -8,7 +8,7 @@ All timestamps are UTC milliseconds (`timestamp_ms`) or ISO-8601 UTC strings. Al
 
 ### 1.1 Client -> Server
 
-1. **`video_frame`** (2–3 FPS, JPEG compressed, max width `960px`, quality `0.7`)
+1. **`video_frame`** (2–3 FPS, JPEG compressed, max width `960px`, quality `0.7`; `data_b64` max 1,500,000 chars)
    ```json
    {
      "type": "video_frame",
@@ -17,7 +17,7 @@ All timestamps are UTC milliseconds (`timestamp_ms`) or ISO-8601 UTC strings. Al
    }
    ```
 
-2. **`audio_chunk`** (streamed via `AudioWorklet`, 16 kHz mono signed 16-bit little-endian PCM or float32 — **use `int16` LE**)
+2. **`audio_chunk`** (`data_b64` max 350,000 chars ≈ 8 s of audio; streamed via `AudioWorklet`, 16 kHz mono signed 16-bit little-endian PCM; float32 is NOT supported)
    - Sample rate: `16000` Hz, channels: `1` (mono), format: `int16` little-endian (`Int16Array` bytes base64-encoded).
    ```json
    {
@@ -35,19 +35,22 @@ All timestamps are UTC milliseconds (`timestamp_ms`) or ISO-8601 UTC strings. Al
    }
    ```
 
+Machine-readable JSON Schema for all WebSocket messages: [`ws_messages.schema.json`](./ws_messages.schema.json). Invalid or oversize messages get a non-fatal `error` (`invalid_payload`) and are dropped; the connection stays open.
+
 ---
 
 ### 1.2 Server -> Client
 
 1. **`context_update`** (emitted on state change or periodic telemetry tick)
    - `active_people`: capped at 2–3 entries.
+   - `last_spoken_human` is `null` when the profile's `last_spoken` is null (HUD omits the line).
    - `highlighted_facts`: capped at 2 entries per person; `expires_in_ms` counts down from `15000`.
    ```json
    {
      "type": "context_update",
      "active_people": [
        {
-         "profile_id": "uuid-1",
+         "profile_id": "3f2b8c1e-5a4d-4e7b-9c21-8d6f0a1b2c3d",
          "name": "Lukas",
          "relationship": "Your Grandson",
          "initials": "LK",
@@ -55,7 +58,7 @@ All timestamps are UTC milliseconds (`timestamp_ms`) or ISO-8601 UTC strings. Al
          "conversation_starters": ["Ask about his new apartment in Berlin"],
          "highlighted_facts": [
            {
-             "fact_id": "fact-42",
+             "fact_id": "a7c9e2d4-1b3f-4a68-b5d0-2e9f7c4a1d85",
              "display_text": "Max is Lukas's Golden Retriever",
              "triggered_by": "max",
              "expires_in_ms": 15000
@@ -94,6 +97,8 @@ All timestamps are UTC milliseconds (`timestamp_ms`) or ISO-8601 UTC strings. Al
 
 ## 2. REST API (`http://localhost:8000`)
 
+**Error shape (all REST endpoints):** non-2xx responses return `{"detail": "Human-readable message"}` (FastAPI default). Codes: `400`/`422` invalid input (e.g. no face detected), `404` unknown id.
+
 ### 2.1 Health & Static Pages
 * `GET /health` -> `200 {"status": "ok"}`
 * `GET /caregiver` -> Caregiver Dashboard HTML (`dashboard/`)
@@ -104,7 +109,7 @@ All timestamps are UTC milliseconds (`timestamp_ms`) or ISO-8601 UTC strings. Al
   ```json
   [
     {
-      "id": "uuid-1",
+      "id": "3f2b8c1e-5a4d-4e7b-9c21-8d6f0a1b2c3d",
       "name": "Lukas",
       "relationship": "Your Grandson",
       "is_self": false,
@@ -113,8 +118,8 @@ All timestamps are UTC milliseconds (`timestamp_ms`) or ISO-8601 UTC strings. Al
       "embedding_count": 2,
       "facts": [
         {
-          "id": "fact-42",
-          "profile_id": "uuid-1",
+          "id": "a7c9e2d4-1b3f-4a68-b5d0-2e9f7c4a1d85",
+          "profile_id": "3f2b8c1e-5a4d-4e7b-9c21-8d6f0a1b2c3d",
           "trigger_keywords": ["max", "dog", "puppy"],
           "display_text": "Max is Lukas's Golden Retriever",
           "category": "pet"
@@ -142,15 +147,15 @@ All timestamps are UTC milliseconds (`timestamp_ms`) or ISO-8601 UTC strings. Al
 * `DELETE /api/facts/{id}` -> `204 No Content`.
 
 ### 2.4 Pending Updates (Post-Call Caregiver Queue)
-* `GET /api/pending-updates` -> `200`
+* `GET /api/pending-updates` -> `200`. Returns **only** updates with `status="pending"`; approved/dismissed rows are never returned.
   ```json
   {
     "status": "idle",
     "error": null,
     "updates": [
       {
-        "id": "upd-1",
-        "profile_id": "uuid-1",
+        "id": "c41d7e90-6b2a-4f13-8a5e-9d0b3c7f2e16",
+        "profile_id": "3f2b8c1e-5a4d-4e7b-9c21-8d6f0a1b2c3d",
         "profile_name": "Lukas",
         "suggested_fact": "Lukas is moving to Munich next month",
         "suggested_keywords": ["munich", "moving", "apartment"],
@@ -160,7 +165,7 @@ All timestamps are UTC milliseconds (`timestamp_ms`) or ISO-8601 UTC strings. Al
     ]
   }
   ```
-  * `status`: `"idle" | "extracting" | "error"` (surfaces Ollama failures visibly).
+  * `status`: `"idle" | "extracting" | "error"` (surfaces Ollama failures visibly). This is **in-memory server state only** (not in SQLite); it resets to `idle` on restart. `error` is a human-readable string or `null`.
 * `POST /api/pending-updates/{id}/approve` (`application/json`, optional overrides)
   ```json
   {
@@ -169,5 +174,5 @@ All timestamps are UTC milliseconds (`timestamp_ms`) or ISO-8601 UTC strings. Al
     "category": "location"
   }
   ```
-  * Promotes to `facts` and marks update `approved`. Response: `200` created fact object.
-* `POST /api/pending-updates/{id}/dismiss` -> `204 No Content` (marks `dismissed` or deletes).
+  * Promotes to `facts` and marks the update `approved` (row kept). Response: `200` created fact object. `404` if the id is unknown or not `pending`.
+* `POST /api/pending-updates/{id}/dismiss` -> `204 No Content`. Marks the update `dismissed` (row kept, never deleted). `404` if the id is unknown or not `pending`.
