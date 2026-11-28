@@ -28,6 +28,7 @@ class FasterWhisperTranscriber:
     def __init__(self, model_name: str = MODEL_NAME) -> None:
         self.model_name = model_name
         self._model = None
+        self.device = "unloaded"
         self._lock = threading.Lock()
 
     def _load(self):
@@ -36,9 +37,18 @@ class FasterWhisperTranscriber:
                 import ctranslate2
                 from faster_whisper import WhisperModel
 
-                device = "cuda" if ctranslate2.get_cuda_device_count() > 0 else "cpu"
-                compute = "int8_float16" if device == "cuda" else "int8"
-                self._model = WhisperModel(self.model_name, device=device, compute_type=compute)
+                model = None
+                if ctranslate2.get_cuda_device_count() > 0:
+                    try:  # a GPU can be listed while its CUDA libraries (cublas) are missing: prove it works
+                        model = WhisperModel(self.model_name, device="cuda", compute_type="int8_float16")
+                        list(model.transcribe(np.zeros(SAMPLE_RATE, dtype=np.float32), language="en")[0])
+                        self.device = "cuda"
+                    except Exception:
+                        model = None
+                if model is None:
+                    model = WhisperModel(self.model_name, device="cpu", compute_type="int8")
+                    self.device = "cpu"
+                self._model = model
         return self._model
 
     def transcribe(self, pcm: np.ndarray, hotwords: str | None) -> str:
