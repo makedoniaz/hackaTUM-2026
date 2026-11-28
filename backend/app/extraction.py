@@ -17,9 +17,10 @@ import httpx
 logger = logging.getLogger(__name__)
 
 MAX_UPDATES = 3
+MAX_RAW_UPDATES = 6
 MAX_KEYWORDS = 5
 OLLAMA_URL = os.environ.get("CME_OLLAMA_URL", "http://localhost:11434")
-OLLAMA_MODEL = os.environ.get("CME_OLLAMA_MODEL", "qwen2.5:3b")
+OLLAMA_MODEL = os.environ.get("CME_OLLAMA_MODEL", "gemma4")
 OLLAMA_TIMEOUT_S = float(os.environ.get("CME_OLLAMA_TIMEOUT_S", "60"))
 
 SCHEMA = {
@@ -27,7 +28,7 @@ SCHEMA = {
     "properties": {
         "updates": {
             "type": "array",
-            "maxItems": MAX_UPDATES,
+            "maxItems": MAX_RAW_UPDATES,
             "items": {
                 "type": "object",
                 "properties": {
@@ -43,13 +44,17 @@ SCHEMA = {
 }
 
 SYSTEM_PROMPT = (
-    "You help a caregiver of a person with memory loss. From the call transcript, extract at most "
-    f"{MAX_UPDATES} NEW personal life updates (events, plans, moves, pets, jobs, health news) about the "
-    "listed participants. Rules: only facts stated in the transcript, never invent; NEVER repeat, "
-    "rephrase, or restate anything already in the known facts (even if mentioned in the transcript); "
-    "'person' must be exactly one of the participant names; 'fact' is one short "
-    "sentence; 'keywords' are 2-5 lowercase single words that would be spoken when the fact is relevant. "
-    'Return {"updates": []} if there is nothing new.'
+    "You help a caregiver of a person with memory loss. Scan the BEGINNING, MIDDLE, and END of the call "
+    f"transcript and extract ALL distinct NEW personal facts (up to {MAX_RAW_UPDATES}): purchases, sales, "
+    "plans, trips, events, pets, jobs, moves, or health updates about the listed participants. "
+    "Note: the transcript contains only the remote side of the call, so first-person statements ('I', 'my', "
+    "'I'm') belong to the listed participant (if multiple are listed and the speaker is unnamed, attribute "
+    "'I'/'my' to the first listed participant). "
+    "Do not skip earlier sentences or stop after one fact. Rules: only facts stated in the transcript, "
+    "never invent; NEVER repeat or rephrase anything already in Known facts; 'person' must be exactly one "
+    "of the participant names; 'fact' MUST be one short third-person sentence starting with the person's "
+    "name (e.g. 'Jafar recently bought a new car'); 'keywords' are 2-5 lowercase single words spoken when "
+    "the fact is relevant. Return {\"updates\": []} only if there are truly no new facts."
 )
 
 
@@ -103,7 +108,10 @@ class OllamaExtractor:
         """
         known = "\n".join(f"- {p['name']}: {t}" for p in participants.values() for t in p["facts"]) or "(none)"
         names = ", ".join(p["name"] for p in participants.values())
-        user = f"Participants: {names}\n\nKnown facts:\n{known}\n\nTranscript:\n{transcript}"
+        user = (
+            f"Participants: {names}\n\nKnown facts:\n{known}\n\nTranscript:\n{transcript}\n\n"
+            'Respond ONLY with raw JSON: {"updates": [{"person": "...", "fact": "...", "keywords": ["..."]}]}'
+        )
         body = {"model": self.model, "stream": False, "format": SCHEMA, "options": {"temperature": 0},
                 "messages": [{"role": "system", "content": SYSTEM_PROMPT},
                              {"role": "user", "content": user}]}
@@ -111,6 +119,9 @@ class OllamaExtractor:
             async with httpx.AsyncClient(base_url=self.base_url, timeout=self.timeout,
                                          transport=self.transport) as client:
                 resp = await client.post("/api/chat", json=body)
+                if resp.status_code == 501:  # e.g. gemma4 when structured output is unavailable in Ollama
+                    body_no_format = {k: v for k, v in body.items() if k != "format"}
+                    resp = await client.post("/api/chat", json=body_no_format)
                 resp.raise_for_status()
             content = resp.json()["message"]["content"].strip()
             if content.startswith("```"):
