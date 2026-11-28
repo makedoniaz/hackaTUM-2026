@@ -66,6 +66,7 @@ class Session:
         self.transcript = ""       # RAM-only, overlap-deduplicated; discarded when the call ends
         self.highlights = asr.HighlightTracker()
         self.asr_latency_ms: int | None = None
+        self.last_asr_text: str | None = None
         self.frames_dropped = 0   # internal counter; not part of the WS contract
         self.last_telemetry = {"vision_latency_ms": None, "faces_detected": 0, "self_filtered": False}
 
@@ -108,6 +109,7 @@ class Session:
                 "processing_mode": PROCESSING_MODE,
                 "faces_detected": t["faces_detected"],
                 "self_filtered": t["self_filtered"],
+                "asr_text": self.last_asr_text,
             },
         }
 
@@ -181,6 +183,7 @@ class Session:
                 continue
             self.asr_latency_ms = latency
             if text:
+                self.last_asr_text = text
                 self.transcript = asr.dedupe_append(self.transcript, text)
                 norm = asr.normalize_text(text)
                 now_ms = int(time.monotonic() * 1000)

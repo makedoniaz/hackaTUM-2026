@@ -13,6 +13,7 @@ const errorMsgEl = document.getElementById("error-msg");
 const reconnectBtn = document.getElementById("reconnect-btn");
 const newSessionBtn = document.getElementById("new-session-btn");
 const previewBtn = document.getElementById("preview-btn");
+const asrDebugBtn = document.getElementById("asr-debug-btn");
 const endBtn = document.getElementById("end-btn");
 const videoEl = document.getElementById("capture-video");
 const telemModeEl = document.getElementById("telem-mode");
@@ -308,6 +309,23 @@ newSessionBtn.addEventListener("click", async () => {
   }
   if (!targetTabId) return;
   sendToHud({ type: "HUD_RESET_SESSION" });
+});
+
+let asrDebugVisible = false;
+asrDebugBtn.addEventListener("click", async () => {
+  let targetTabId = activeTabId;
+  if (!targetTabId) {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    targetTabId = tab?.id ?? null;
+    activeTabId = targetTabId;
+  }
+  if (!targetTabId) return;
+  await chrome.scripting
+    .executeScript({ target: { tabId: targetTabId }, files: ["hud.js"] })
+    .catch(() => {});
+  asrDebugVisible = !asrDebugVisible;
+  asrDebugBtn.textContent = asrDebugVisible ? "Hide ASR Debug" : "Show ASR Debug";
+  sendToHud({ type: "HUD_SET_ASR_DEBUG", enabled: asrDebugVisible });
 });
 
 previewBtn.addEventListener("click", async () => {

@@ -94,7 +94,8 @@
             "asr_latency_ms": { "type": ["integer", "null"], "minimum": 0 },
             "processing_mode": { "type": "string" },
             "faces_detected": { "type": "integer", "minimum": 0 },
-            "self_filtered": { "type": "boolean" }
+            "self_filtered": { "type": "boolean" },
+            "asr_text": { "type": ["string", "null"] }
           }
         }
       }

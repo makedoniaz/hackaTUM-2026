@@ -238,6 +238,24 @@
       padding-right: 18px;
     }
 
+    /* Bottom-left ASR debug pill */
+    .asr-debug-pill {
+      position: fixed;
+      bottom: 24px;
+      left: 24px;
+      max-width: min(520px, 55vw);
+      padding: 12px 18px;
+      border-radius: 18px;
+      font-size: 14px;
+      line-height: 1.4;
+      color: rgba(255, 255, 255, 0.92);
+      display: none;
+    }
+
+    .asr-debug-pill.open {
+      display: block;
+    }
+
     /* Bottom-right controls & telemetry drawer */
     .controls-wrap {
       position: fixed;
@@ -429,6 +447,10 @@
   const factsStack = document.createElement("div");
   factsStack.className = "facts-stack";
 
+  const asrDebugPill = document.createElement("div");
+  asrDebugPill.className = "asr-debug-pill glass";
+  asrDebugPill.textContent = "ASR Debug: listening…";
+
   const controlsWrap = document.createElement("div");
   controlsWrap.className = "controls-wrap";
 
@@ -483,7 +505,7 @@
 
   controlBar.append(gearBtn, endCallBtn);
   controlsWrap.append(telemetryDrawer, controlBar);
-  root.append(factsStack, controlsWrap);
+  root.append(factsStack, asrDebugPill, controlsWrap);
   shadow.append(style, root);
 
   const factExpiryTimers = new Map();
@@ -990,6 +1012,9 @@
       const faces = typeof telemetry.faces_detected === "number" ? telemetry.faces_detected : "—";
       const self = telemetry.self_filtered ? "Yes" : "No";
       facesVal.textContent = `${faces} / ${self}`;
+      if (telemetry.asr_text) {
+        asrDebugPill.textContent = `ASR: "${telemetry.asr_text}"`;
+      }
     }
     if (wsState) {
       wsVal.textContent = wsState;
@@ -1016,6 +1041,9 @@
         seenProfileIds.add(pid);
         schedulePillAutoHide(entry);
       }
+    } else if (message.type === "HUD_SET_ASR_DEBUG") {
+      root.classList.add("visible");
+      asrDebugPill.classList.toggle("open", Boolean(message.enabled));
     } else if (message.type === "HUD_HIDE") {
       seenProfileIds.clear();
       root.classList.remove("visible");
