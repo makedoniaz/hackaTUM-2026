@@ -1,0 +1,673 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>This is Anchor</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #07080c;
+      --ink: #f4f6f9;
+      --amber: #fbbf24;
+      --sans: "SF Pro Display", "SF Pro Text", system-ui, -apple-system, "Segoe UI Variable Display", "Segoe UI", Roboto, sans-serif;
+      --pill-h: clamp(150px, 21vw, 240px);
+      --wheel-h: calc(var(--pill-h) * 2.45);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body {
+      height: 100%;
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      -webkit-font-smoothing: antialiased;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    /* Optional ?bg=transparent or ?bg=black for slide/video capture */
+    body.bg-transparent { background: transparent; }
+    body.bg-transparent .aurora { display: none; }
+    body.bg-black { background: #000; }
+    body.bg-black .aurora { display: none; }
+
+    /* Subtle ambient glow matching Anchor showcase */
+    .aurora {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .aurora::before,
+    .aurora::after {
+      content: "";
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(110px);
+      opacity: 0.42;
+    }
+    .aurora::before {
+      width: 48vw;
+      height: 48vw;
+      left: -12vw;
+      top: -18vw;
+      background: radial-gradient(circle, rgba(251, 191, 36, 0.28), transparent 65%);
+    }
+    .aurora::after {
+      width: 44vw;
+      height: 44vw;
+      right: -12vw;
+      bottom: -18vw;
+      background: radial-gradient(circle, rgba(99, 102, 241, 0.2), transparent 65%);
+    }
+
+    .stage {
+      position: relative;
+      z-index: 1;
+      height: 100%;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: clamp(4px, 0.8vw, 12px);
+      padding: 24px;
+    }
+
+    .lead {
+      position: relative;
+      z-index: 1;
+      margin: 0;
+      font-size: clamp(44px, 6.2vw, 84px);
+      font-weight: 500;
+      line-height: 1;
+      letter-spacing: -0.03em;
+      white-space: nowrap;
+      color: var(--ink);
+      flex: none;
+    }
+
+    /* 3D cylindrical picker viewport */
+    .wheel-viewport {
+      position: relative;
+      z-index: 1;
+      width: clamp(320px, 44vw, 560px);
+      height: var(--wheel-h);
+      perspective: 1100px;
+      perspective-origin: 50% 50%;
+      overflow: hidden;
+      /* Soft Apple picker top/bottom dissolve */
+      -webkit-mask-image: linear-gradient(
+        to bottom,
+        transparent 0%,
+        rgba(0, 0, 0, 0.25) 14%,
+        #000 34%,
+        #000 66%,
+        rgba(0, 0, 0, 0.25) 86%,
+        transparent 100%
+      );
+      mask-image: linear-gradient(
+        to bottom,
+        transparent 0%,
+        rgba(0, 0, 0, 0.25) 14%,
+        #000 34%,
+        #000 66%,
+        rgba(0, 0, 0, 0.25) 86%,
+        transparent 100%
+      );
+    }
+
+    .wheel-drum {
+      position: absolute;
+      inset: 0;
+      transform-style: preserve-3d;
+    }
+
+    .wheel-item {
+      position: absolute;
+      left: 0;
+      top: 50%;
+      width: 100%;
+      height: var(--pill-h);
+      margin-top: calc(var(--pill-h) / -2);
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      backface-visibility: hidden;
+      will-change: transform, opacity;
+      pointer-events: none;
+    }
+
+    .pill-wrap {
+      position: relative;
+      display: inline-flex;
+      height: 100%;
+      max-width: 100%;
+      /* Compensate for bottom drop-shadow padding in the PNGs so the pill itself aligns with "This is" */
+      transform: translateY(11.5%);
+    }
+
+    .pill-wrap img {
+      display: block;
+      height: 100%;
+      width: auto;
+      max-width: 100%;
+      object-fit: contain;
+      -webkit-user-drag: none;
+    }
+
+    /* Specular shine strictly clipped to the Anchor pill silhouette (zero spill outside) */
+    .anchor-sheen {
+      position: absolute;
+      inset: 17.6% 12.6% 40.5% 12.6%;
+      border-radius: 999px;
+      overflow: hidden;
+      pointer-events: none;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0);
+      transition: box-shadow 700ms ease;
+    }
+    .anchor-sheen::after {
+      content: "";
+      position: absolute;
+      inset: -10% -60%;
+      background: linear-gradient(
+        108deg,
+        transparent 34%,
+        rgba(255, 255, 255, 0.08) 43%,
+        rgba(255, 255, 255, 0.34) 50%,
+        rgba(255, 255, 255, 0.08) 57%,
+        transparent 66%
+      );
+      transform: translateX(-65%);
+      opacity: 0;
+    }
+    .stage.settled .anchor-sheen {
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+    }
+    .stage.settled .anchor-sheen::after {
+      animation: pill-sheen 1100ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes pill-sheen {
+      0%   { transform: translateX(-65%); opacity: 0; }
+      18%  { opacity: 1; }
+      82%  { opacity: 1; }
+      100% { transform: translateX(65%); opacity: 0; }
+    }
+
+    /* Subtle controls, hidden during animation so screen recordings stay clean */
+    .controls {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      z-index: 10;
+      display: flex;
+      gap: 10px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 350ms ease;
+    }
+    .stage.settled ~ .controls {
+      opacity: 0.78;
+      pointer-events: auto;
+    }
+    .controls:hover { opacity: 1; }
+    .ctrl-btn {
+      padding: 10px 18px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      color: rgba(244, 246, 249, 0.82);
+      font: 500 14px/1 var(--sans);
+      cursor: pointer;
+      transition: background 150ms ease, transform 120ms ease;
+    }
+    .ctrl-btn:hover { background: rgba(255, 255, 255, 0.12); }
+    .ctrl-btn:active { transform: scale(0.96); }
+    .ctrl-btn:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
+    body.clean .controls { display: none; }
+
+    @media (max-width: 720px) {
+      .stage {
+        flex-direction: column;
+        gap: 8px;
+      }
+      .wheel-item {
+        justify-content: center;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .anchor-sheen::after { animation: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="aurora" aria-hidden="true"></div>
+
+  <main class="stage" id="stage" aria-label="This is Anchor">
+    <h1 class="lead">This is</h1>
+    <div class="wheel-viewport" aria-hidden="true">
+      <div class="wheel-drum" id="drum"></div>
+    </div>
+  </main>
+
+  <div class="controls">
+    <button class="ctrl-btn" id="soundToggle" type="button" aria-pressed="true">Sound: On</button>
+    <button class="ctrl-btn" id="replay" type="button" aria-label="Replay animation">Replay · Space</button>
+  </div>
+
+  <script>
+    (() => {
+      // Optional query params: ?bg=transparent | ?bg=black, ?clean=1 (hide replay button), ?delay=600
+      const params = new URLSearchParams(location.search);
+      const bg = params.get('bg');
+      if (bg === 'transparent') document.body.classList.add('bg-transparent');
+      if (bg === 'black') document.body.classList.add('bg-black');
+      if (params.get('clean') === '1') document.body.classList.add('clean');
+
+      const PEOPLE = [
+        { src: 'assets/widgets/widget-maria.png',  alt: 'Maria' },
+        { src: 'assets/widgets/widget-thomas.png', alt: 'Thomas' },
+        { src: 'assets/widgets/widget-elena.png',  alt: 'Elena' },
+        { src: 'assets/widgets/widget-georg.png',  alt: 'Georg' },
+        { src: 'assets/widgets/widget-sofia.png',  alt: 'Sofia' },
+        { src: 'assets/widgets/widget-lukas.png',  alt: 'Lukas' },
+      ];
+      const ANCHOR = { src: 'assets/widgets/widget-anchor.png', alt: 'Anchor' };
+
+      // Build the reel: starts cleanly at Maria (nothing above), 2 passes through family, ends cleanly at Anchor (nothing below)
+      const REEL = [
+        ...PEOPLE,
+        ...PEOPLE,
+        ANCHOR,
+      ];
+      const START_INDEX = 0;                  // Maria (first readable stop)
+      const TARGET_INDEX = PEOPLE.length * 2; // Anchor (index 12)
+
+      const stage = document.getElementById('stage');
+      const drum = document.getElementById('drum');
+      const replayBtn = document.getElementById('replay');
+      const soundBtn = document.getElementById('soundToggle');
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      // Synthesized Web Audio sound effects (iOS picker ticks + warm Anchor settle chime)
+      let soundEnabled = params.get('sound') !== '0';
+      let audioCtx = null;
+      let noiseBuf = null;
+
+      function updateSoundBtn() {
+        soundBtn.textContent = soundEnabled ? 'Sound: On' : 'Sound: Off';
+        soundBtn.setAttribute('aria-pressed', String(soundEnabled));
+      }
+      updateSoundBtn();
+
+      function ensureAudio() {
+        if (!soundEnabled) return null;
+        try {
+          if (!audioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return null;
+            audioCtx = new Ctx();
+            // Short reusable white-noise buffer for the tactile click transient
+            const len = Math.floor(audioCtx.sampleRate * 0.025);
+            noiseBuf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+            const data = noiseBuf.getChannelData(0);
+            for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+          }
+          if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+          return audioCtx.state === 'running' ? audioCtx : null;
+        } catch {
+          return null;
+        }
+      }
+
+      // Crisp iOS-style mechanical picker tick
+      function playTick(speed = 0) {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const t = ctx.currentTime;
+        const rate = 1 + Math.min(0.22, Math.abs(speed) * 0.018);
+
+        // 1. Short damped pitched impulse
+        const osc = ctx.createOscillator();
+        const oscGain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(920 * rate, t);
+        osc.frequency.exponentialRampToValueAtTime(280 * rate, t + 0.015);
+        oscGain.gain.setValueAtTime(0.0001, t);
+        oscGain.gain.linearRampToValueAtTime(0.09, t + 0.0015);
+        oscGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.018);
+        osc.connect(oscGain).connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.02);
+
+        // 2. Band-passed click transient
+        if (noiseBuf) {
+          const src = ctx.createBufferSource();
+          src.buffer = noiseBuf;
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(2400 * rate, t);
+          filter.Q.setValueAtTime(2.8, t);
+          const nGain = ctx.createGain();
+          nGain.gain.setValueAtTime(0.06, t);
+          nGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.012);
+          src.connect(filter).connect(nGain).connect(ctx.destination);
+          src.start(t);
+          src.stop(t + 0.015);
+        }
+      }
+
+      // Soft warm lock + gentle harmonic resonance when Anchor settles into place
+      function playAnchorSettle() {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const t = ctx.currentTime;
+
+        // Subtle low detent thock
+        const thock = ctx.createOscillator();
+        const thockGain = ctx.createGain();
+        thock.type = 'sine';
+        thock.frequency.setValueAtTime(175, t);
+        thock.frequency.exponentialRampToValueAtTime(78, t + 0.045);
+        thockGain.gain.setValueAtTime(0.0001, t);
+        thockGain.gain.linearRampToValueAtTime(0.11, t + 0.004);
+        thockGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.055);
+        thock.connect(thockGain).connect(ctx.destination);
+        thock.start(t);
+        thock.stop(t + 0.06);
+
+        // Warm open-fifth chime (C4 + G4 + soft C5) through a gentle lowpass
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(1350, t);
+        lp.connect(ctx.destination);
+
+        const notes = [
+          { freq: 261.63, peak: 0.075, dur: 1.25 },
+          { freq: 392.00, peak: 0.050, dur: 1.10 },
+          { freq: 523.25, peak: 0.022, dur: 0.90 },
+        ];
+        for (const n of notes) {
+          const o = ctx.createOscillator();
+          const g = ctx.createGain();
+          o.type = 'sine';
+          o.frequency.setValueAtTime(n.freq, t);
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.linearRampToValueAtTime(n.peak, t + 0.018);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + n.dur);
+          o.connect(g).connect(lp);
+          o.start(t);
+          o.stop(t + n.dur + 0.05);
+        }
+      }
+
+      // Unlock Web Audio on first user gesture
+      ['pointerdown', 'keydown'].forEach((evt) => {
+        window.addEventListener(evt, () => { ensureAudio(); }, { once: true });
+      });
+
+      // Populate DOM slots
+      const nodes = REEL.map((item, idx) => {
+        const el = document.createElement('div');
+        el.className = 'wheel-item';
+        const wrap = document.createElement('div');
+        wrap.className = 'pill-wrap';
+        const img = document.createElement('img');
+        img.src = item.src;
+        img.alt = item.alt;
+        img.decoding = 'async';
+        wrap.appendChild(img);
+        if (idx === TARGET_INDEX) {
+          const sheen = document.createElement('span');
+          sheen.className = 'anchor-sheen';
+          sheen.setAttribute('aria-hidden', 'true');
+          wrap.appendChild(sheen);
+        }
+        el.appendChild(wrap);
+        drum.appendChild(el);
+        return el;
+      });
+
+      // Cylinder geometry: each slot spans STEP_DEG around a virtual cylinder facing the viewer.
+      const STEP_DEG = 32;
+      const STEP_RAD = (STEP_DEG * Math.PI) / 180;
+
+      function getRadius() {
+        // Use untransformed layout height (offsetHeight) — getBoundingClientRect() shrinks under rotateX.
+        const pillH = nodes[0].offsetHeight || 200;
+        // Visible pill is ~42% of PNG height (rest is drop-shadow padding); ~0.92 * pillH gives clean Apple-picker spacing.
+        return pillH * 0.92;
+      }
+
+      // Render all visible slots for a continuous wheel position `pos` (in slot units)
+      function render(pos, speed = 0, othersAlpha = 1) {
+        const radius = getRadius();
+        // Subtle motion blur at high spin speeds for frame-level smoothness
+        const blurPx = Math.min(3.5, Math.abs(speed) * 0.14);
+
+        for (let i = 0; i < nodes.length; i++) {
+          const delta = i - pos;
+          const el = nodes[i];
+          const isAnchor = i === TARGET_INDEX;
+
+          // Cull items on the back half of the cylinder or fully faded out
+          if (Math.abs(delta) > 2.6 || (!isAnchor && othersAlpha <= 0.001)) {
+            el.style.visibility = 'hidden';
+            continue;
+          }
+
+          const angle = delta * STEP_RAD;
+          const y = Math.sin(angle) * radius;
+          const z = (Math.cos(angle) - 1) * radius;
+          const rotX = -delta * STEP_DEG;
+
+          // Center item is crisp & full opacity; adjacent curved items dim gently like iOS Alarm picker
+          const focus = Math.max(0, Math.cos(angle * 1.15));
+          const opacity = Math.pow(focus, 2.4) * (isAnchor ? 1 : othersAlpha);
+          const scale = 0.86 + 0.14 * focus;
+
+          el.style.visibility = 'visible';
+          el.style.opacity = opacity.toFixed(3);
+          el.style.transform =
+            `translate3d(0, ${y.toFixed(2)}px, ${z.toFixed(2)}px) rotateX(${rotX.toFixed(2)}deg) scale(${scale.toFixed(4)})`;
+          el.style.filter = blurPx > 0.25 ? `blur(${blurPx.toFixed(2)}px)` : 'none';
+        }
+      }
+
+      // Choreography:
+      // 1. Pause 1.5s on first widgets (Maria -> Thomas -> Elena) so the audience can read them
+      // 2. Accelerate smoothly into a fast iOS-wheel spin
+      // 3. Overshoot past Anchor, then pull back with spring damping as all other widgets fade away
+      let rafId = 0;
+
+      // Smooth cubic ease-in-out for individual readable widget steps
+      function easeInOutCubic(u) {
+        return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+      }
+
+      function play() {
+        cancelAnimationFrame(rafId);
+        stage.classList.remove('settled');
+
+        if (reducedMotion) {
+          render(TARGET_INDEX, 0, 0);
+          stage.classList.add('settled');
+          return;
+        }
+
+        const initialHold = Number(params.get('delay') ?? 1500);
+
+        // Timeline segments (in ms) before the fast spin:
+        // hold Maria -> step to Thomas -> hold Thomas -> step to Elena -> hold Elena
+        const steps = [
+          { type: 'hold', from: START_INDEX,     to: START_INDEX,     dur: Math.max(0, initialHold) },
+          { type: 'step', from: START_INDEX,     to: START_INDEX + 1, dur: 880 },
+          { type: 'hold', from: START_INDEX + 1, to: START_INDEX + 1, dur: 1500 },
+          { type: 'step', from: START_INDEX + 1, to: START_INDEX + 2, dur: 760 },
+          { type: 'hold', from: START_INDEX + 2, to: START_INDEX + 2, dur: 1500 },
+        ];
+
+        const spinStartPos = START_INDEX + 2; // Elena (index 2)
+        const overshoot = 0.38;               // clearly scroll past Anchor before spring pull-back
+        const peakPos = TARGET_INDEX + overshoot;
+        const D = peakPos - spinStartPos;
+
+        // C1-continuous ramp-up (T1) -> power ease-out deceleration (T2)
+        const T1 = 0.65; // seconds accelerating
+        const T2 = 1.95; // seconds decelerating into overshoot peak
+        const p = 3.0;
+        const vPeak = D / (0.5 * T1 + T2 / p);
+        const D1 = 0.5 * vPeak * T1;
+        const D2 = D - D1;
+
+        // Under-damped spring for tactile rubber-band pull-back onto Anchor
+        const omega = (2 * Math.PI) / 0.54;
+        const zeta = 0.72;
+        const fadeDur = 600; // ms for non-Anchor widgets to dissolve during pull-back
+
+        let segIndex = 0;
+        let segStart = 0;
+        let phase = 'intro'; // 'intro' -> 'spin' -> 'spring'
+        let prevPos = START_INDEX;
+        let lastSlot = START_INDEX;
+        let anchorChimed = false;
+        let prevTime = 0;
+        let springPos = peakPos;
+        let springVel = 0;
+        let springStart = 0;
+
+        render(START_INDEX, 0, 1);
+
+        function maybeTick(pos, speed) {
+          const slot = Math.round(pos);
+          if (slot !== lastSlot) {
+            lastSlot = slot;
+            playTick(speed);
+          }
+        }
+
+        function tick(now) {
+          if (!segStart) {
+            segStart = now;
+            prevTime = now;
+          }
+          const dt = Math.min(0.05, (now - prevTime) / 1000);
+          prevTime = now;
+
+          if (phase === 'intro') {
+            const seg = steps[segIndex];
+            const elapsed = now - segStart;
+            const u = seg.dur > 0 ? Math.min(1, elapsed / seg.dur) : 1;
+            const pos = seg.type === 'hold'
+              ? seg.from
+              : seg.from + (seg.to - seg.from) * easeInOutCubic(u);
+            const speed = dt > 0 ? (pos - prevPos) / dt : 0;
+            prevPos = pos;
+
+            maybeTick(pos, speed);
+            render(pos, speed, 1);
+
+            if (u >= 1) {
+              segIndex++;
+              segStart = now;
+              if (segIndex >= steps.length) {
+                phase = 'spin';
+              }
+            }
+            rafId = requestAnimationFrame(tick);
+          } else if (phase === 'spin') {
+            const t = (now - segStart) / 1000;
+            let pos;
+            if (t < T1) {
+              // Smooth acceleration from rest
+              pos = spinStartPos + 0.5 * vPeak * (t * t / T1);
+            } else {
+              // Matching-velocity smooth deceleration
+              const w = Math.min(1, (t - T1) / T2);
+              pos = spinStartPos + D1 + D2 * (1 - Math.pow(1 - w, p));
+            }
+            const speed = dt > 0 ? (pos - prevPos) / dt : 0;
+            prevPos = pos;
+
+            maybeTick(pos, speed);
+            render(pos, speed, 1);
+
+            if (t >= T1 + T2) {
+              phase = 'spring';
+              springStart = now;
+              springPos = pos;
+              springVel = speed;
+            }
+            rafId = requestAnimationFrame(tick);
+          } else {
+            // Pull back toward TARGET_INDEX with under-damped spring while other widgets fade out
+            const disp = springPos - TARGET_INDEX;
+            const accel = -omega * omega * disp - 2 * zeta * omega * springVel;
+            springVel += accel * dt;
+            springPos += springVel * dt;
+
+            // Fire the warm Anchor settle chime on the exact frame it pulls back across center
+            if (!anchorChimed && springPos <= TARGET_INDEX + 0.04) {
+              anchorChimed = true;
+              playAnchorSettle();
+            }
+
+            const fadeU = Math.min(1, (now - springStart) / fadeDur);
+            const othersAlpha = Math.pow(1 - fadeU, 2.2);
+
+            render(springPos, springVel, othersAlpha);
+
+            const springDone = Math.abs(springPos - TARGET_INDEX) < 0.0008 && Math.abs(springVel) < 0.005;
+            if (springDone && fadeU >= 1) {
+              render(TARGET_INDEX, 0, 0);
+              stage.classList.add('settled');
+              return;
+            }
+            rafId = requestAnimationFrame(tick);
+          }
+        }
+
+        rafId = requestAnimationFrame(tick);
+      }
+
+      // Replay & sound controls: buttons, Space/R to replay, M to mute/unmute
+      replayBtn.addEventListener('click', () => { ensureAudio(); play(); });
+      soundBtn.addEventListener('click', () => {
+        soundEnabled = !soundEnabled;
+        updateSoundBtn();
+        if (soundEnabled) {
+          ensureAudio();
+          playTick(0);
+        }
+      });
+      stage.addEventListener('click', () => {
+        ensureAudio();
+        if (stage.classList.contains('settled')) play();
+      });
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'Space' || e.key === 'r' || e.key === 'R') {
+          e.preventDefault();
+          ensureAudio();
+          play();
+        } else if (e.key === 'm' || e.key === 'M') {
+          soundEnabled = !soundEnabled;
+          updateSoundBtn();
+        }
+      });
+      window.addEventListener('resize', () => {
+        if (stage.classList.contains('settled')) render(TARGET_INDEX, 0, 0);
+      });
+
+      // Wait for images to decode so the first frame is crisp
+      Promise.all(
+        nodes.map((n) => n.querySelector('img').decode().catch(() => {}))
+      ).then(play);
+    })();
+  </script>
+</body>
+</html>
