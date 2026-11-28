@@ -18,15 +18,10 @@
   $('[data-render="orgs"]').innerHTML =
     `<div class="marquee-track">${S.orgs.map((o) => logo(o, false)).join("")}${S.orgs.map((o) => logo(o, true)).join("")}</div>`;
 
-  // team: round photo with the role written around it (SVG textPath stretched to the full ring)
-  const R = 132, RING = (2 * Math.PI * R).toFixed(1);
-  const ring = (i, text) =>
-    `<svg class="member-ring" viewBox="0 0 320 320" aria-hidden="true"><defs><path id="ring-${i}" d="M160,160 m-${R},0 a${R},${R} 0 1,1 ${2 * R},0 a${R},${R} 0 1,1 -${2 * R},0" /></defs>` +
-    `<text><textPath href="#ring-${i}" textLength="${RING}" lengthAdjust="spacing">${esc(text)}</textPath></text></svg>`;
+  // team: round photo, then name and role underneath
   $('[data-render="team"]').innerHTML = S.team
-    .map((m, i) => `<figure class="member"><div class="member-badge">${m.role ? ring(i, `${m.role} · `.toUpperCase()) : ""}` +
-      `<div class="member-photo">${m.photo ? `<img src="${esc(m.photo)}" alt="Photo of ${esc(m.name)}" />` : esc(m.name[0])}</div></div>` +
-      `<figcaption><div class="member-name">${esc(m.name)}</div>${m.role ? `<div class="sr-only">${esc(m.role)}</div>` : ""}</figcaption></figure>`)
+    .map((m) => `<figure class="member"><div class="member-photo">${m.photo ? `<img src="${esc(m.photo)}" alt="Photo of ${esc(m.name)}" />` : esc(m.name[0])}</div>` +
+      `<figcaption><div class="member-name">${esc(m.name)}</div>${m.role ? `<div class="member-role">${esc(m.role)}</div>` : ""}</figcaption></figure>`)
     .join("");
 
   // modal: the enlarged screenshot

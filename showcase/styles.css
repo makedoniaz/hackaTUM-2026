@@ -78,7 +78,7 @@ h2 { font-size: clamp(34px, 4vw, 48px); line-height: 1.08; }
 
 /* sponsor: photo + one line, no card */
 .sponsor { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 56px; align-items: center; }
-.sponsor-photo { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 24px; filter: grayscale(1) contrast(1.05) brightness(0.9); }
+.sponsor-photo { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 24px; }
 .sponsor p { margin-top: 12px; color: var(--ink-2); font-size: 20px; }
 
 /* logo strip under the hero */
@@ -91,17 +91,14 @@ h2 { font-size: clamp(34px, 4vw, 48px); line-height: 1.08; }
 .marquee img { display: block; width: auto; object-fit: contain; filter: brightness(0) invert(1); zoom: 0.6; }
 @keyframes scroll { to { transform: translateX(-50%); } }
 
-/* team: round photos with the role written around them, no card */
-.team { display: flex; flex-wrap: wrap; gap: 56px; margin-top: 32px; }
-.member { margin: 0; width: 320px; text-align: center; }
-.member-badge { position: relative; width: 100%; aspect-ratio: 1; }
-.member-ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; animation: spin 60s linear infinite; }
-.member-ring text { fill: var(--ink-2); font: 600 18px var(--sans); }
-.member-photo { position: absolute; inset: 15%; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: rgba(255, 255, 255, 0.06); font: 500 72px/1 var(--display); color: var(--ink); box-shadow: 0 0 0 1px var(--glass-border), 0 20px 50px rgba(0, 0, 0, 0.45); }
+/* team: round photos, centred, with name and role underneath; no card */
+.team-section h2 { text-align: center; }
+.team { display: flex; flex-wrap: wrap; justify-content: center; gap: 48px 80px; margin-top: 40px; }
+.member { margin: 0; width: 470px; text-align: center; }
+.member-photo { width: 240px; aspect-ratio: 1; margin: 0 auto; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: rgba(255, 255, 255, 0.06); font: 500 72px/1 var(--display); color: var(--ink); box-shadow: 0 0 0 1px var(--glass-border), 0 20px 50px rgba(0, 0, 0, 0.45); }
 .member-photo img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 28%; }
-.member-name { margin-top: 10px; font: 500 30px/1.1 var(--display); }
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-@keyframes spin { to { transform: rotate(360deg); } }
+.member-name { margin-top: 24px; font: 500 30px/1.1 var(--display); }
+.member-role { margin-top: 8px; color: var(--ink-2); font-size: 18px; line-height: 1.4; }
 
 .modal { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 24px; background: rgba(5, 6, 9, 0.88); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); animation: fade 0.35s var(--ease); }
 .modal[hidden] { display: none; }
@@ -123,8 +120,8 @@ h2 { font-size: clamp(34px, 4vw, 48px); line-height: 1.08; }
   .features { grid-template-columns: 1fr; grid-template-rows: none; row-gap: 28px; }
   .feature { grid-row: auto; grid-template-rows: none; gap: 8px; }
   .sponsor { grid-template-columns: 1fr; gap: 24px; }
-  .team { gap: 32px; }
-  .member { width: min(320px, 100%); }
+  .team { gap: 40px; }
+  .member { width: min(470px, 100%); }
   .marquee-track { gap: 40px; }
 }
 @media (prefers-reduced-motion: reduce) {

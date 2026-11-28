@@ -9,9 +9,9 @@ window.SITE = {
   },
 
   team: [
-    // photo optional (4:5 portrait, e.g. 480x600); role is one short line under the name
-    { name: "Jafar", photo: "assets/members/jafar.jpg", role: "Research Assistant at TUM · Machine Learning" },
-    { name: "Timur", photo: "assets/members/timur.jpg", role: "M.Sc. student at TUM · Deep Learning" },
+    // photo optional (square or portrait, shown as a circle); role is one short line shown under the name
+    { name: "Jafar", photo: "assets/members/jafar.jpg", role: "Master's student at TUM · Mathematics in Data Science" },
+    { name: "Timur", photo: "assets/members/timur.jpg", role: "Master's student at TUM · Computer Science" },
   ],
 
   // Logo carousel. h = display height in px (balances logos with different proportions). contacted: true = we have reached out; false = next on our list.
