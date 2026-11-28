@@ -330,7 +330,18 @@
       width: 100%;
       pointer-events: auto;
       animation: cme-card-bloom 560ms cubic-bezier(0.16, 1, 0.3, 1) both;
+      transition:
+        opacity 420ms cubic-bezier(0.22, 1, 0.36, 1),
+        transform 420ms cubic-bezier(0.22, 1, 0.36, 1),
+        filter 420ms cubic-bezier(0.22, 1, 0.36, 1);
       will-change: transform, opacity, filter;
+    }
+
+    .mentioned-card.leaving {
+      opacity: 0;
+      transform: translateY(-14px) scale(0.9);
+      filter: blur(12px);
+      pointer-events: none;
     }
 
     .mentioned-title {
@@ -796,6 +807,8 @@
     sub.className = "person-sub";
 
     const factsEl = document.createElement("div");
+    factsEl.style.position = "relative";
+    factsEl.style.width = "100%";
     factsEl.style.display = "flex";
     factsEl.style.flexDirection = "column";
     factsEl.style.gap = "10px";
@@ -813,6 +826,8 @@
       subEl: sub,
       initialsEl: initials,
       factsEl,
+      factCards: new Map(),
+      supersededFactIds: new Set(),
       anchored: true,
       curX: null,
       curY: null,
@@ -825,7 +840,6 @@
       targetScale: 1,
       rafId: null,
       lastStepTime: null,
-      factIdsKey: "",
     };
     if (forceShowPill || !seenProfileIds.has(person.profile_id)) {
       seenProfileIds.add(person.profile_id);
@@ -845,6 +859,11 @@
         if (entry.rafId) cancelAnimationFrame(entry.rafId);
         if (entry.pillTimer) clearTimeout(entry.pillTimer);
         if (entry.pillHideTimer) clearTimeout(entry.pillHideTimer);
+        for (const item of entry.factCards.values()) {
+          if (item.supersedeTimer) clearTimeout(item.supersedeTimer);
+        }
+        entry.factCards.clear();
+        entry.supersededFactIds.clear();
         activePeopleMap.delete(pid);
         entry.el.classList.add("leaving");
         setTimeout(() => entry.el.remove(), 420);
@@ -918,7 +937,7 @@
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   // Critically-damped spring (dampingRatio=1.0, response=0.38s) with gesture velocity handoff
-  function animateSpring(state, targetY, targetScale, targetOpacity, onDone) {
+  function animateSpring(state, targetY, targetScale, targetOpacity, onDone, opts = {}) {
     if (state.rafId) cancelAnimationFrame(state.rafId);
 
     if (reducedMotion.matches) {
@@ -932,7 +951,8 @@
       return;
     }
 
-    const response = 0.38;
+    const response = opts.response ?? 0.38;
+    const maxBlur = opts.maxBlur ?? 8;
     const stiffness = Math.pow((2 * Math.PI) / response, 2);
     const damping = 2 * Math.sqrt(stiffness); // damping ratio 1.0 (critically damped)
     let lastTime = performance.now();
@@ -953,7 +973,7 @@
       state.vo += ao * dt;
       state.opacity = Math.max(0, Math.min(1, state.opacity + state.vo * dt));
 
-      const blurPx = Math.max(0, (1 - state.opacity) * 8);
+      const blurPx = Math.max(0, (1 - state.opacity) * maxBlur);
       state.el.style.transform = `translate3d(0, ${state.y.toFixed(2)}px, 0) scale(${state.scale.toFixed(4)})`;
       state.el.style.opacity = state.opacity.toFixed(3);
       state.el.style.filter = blurPx > 0.2 ? `blur(${blurPx.toFixed(1)}px)` : "none";
@@ -991,21 +1011,35 @@
     return (vPxPerSec / 1000) * decel / (1 - decel);
   }
 
-  function attachInteractiveSpring(card, onDismiss) {
+  function attachInteractiveSpring(card, onDismiss, { delayMs = 0 } = {}) {
     const state = {
       el: card,
-      y: 22,
+      y: 24,
       scale: 0.9,
       opacity: 0,
       vy: 0,
       vs: 0,
       vo: 0,
       rafId: null,
+      delayTimer: null,
       dismissed: false,
     };
 
+    card.style.opacity = "0";
+    card.style.transform = "translate3d(0, 24px, 0) scale(0.9)";
+    card.style.filter = "blur(10px)";
+
     // Materialize in from slightly below with critically damped spring
-    animateSpring(state, 0, 1, 1);
+    const startEnter = () => {
+      state.delayTimer = null;
+      if (state.dismissed) return;
+      animateSpring(state, 0, 1, 1, null, { response: 0.42, maxBlur: 10 });
+    };
+    if (delayMs > 0 && !reducedMotion.matches) {
+      state.delayTimer = setTimeout(startEnter, delayMs);
+    } else {
+      startEnter();
+    }
 
     let dragging = false;
     let startY = 0;
@@ -1014,6 +1048,10 @@
 
     card.addEventListener("pointerdown", (e) => {
       if (state.dismissed) return;
+      if (state.delayTimer) {
+        clearTimeout(state.delayTimer);
+        state.delayTimer = null;
+      }
       if (state.rafId) {
         cancelAnimationFrame(state.rafId);
         state.rafId = null;
@@ -1070,12 +1108,138 @@
     card.addEventListener("pointercancel", finishDrag);
 
     return {
-      dismiss() {
+      nudgeFrom(deltaY) {
+        if (state.dismissed || Math.abs(deltaY) < 1) return;
+        state.y += deltaY;
+        card.style.transform = `translate3d(0, ${state.y.toFixed(2)}px, 0) scale(${state.scale.toFixed(4)})`;
+        animateSpring(state, 0, 1, 1, null, { response: 0.75, maxBlur: 0 });
+      },
+      dismiss({ lift = false } = {}) {
         if (state.dismissed) return;
         state.dismissed = true;
-        animateSpring(state, 16, 0.94, 0, () => card.remove());
+        if (state.delayTimer) {
+          clearTimeout(state.delayTimer);
+          state.delayTimer = null;
+        }
+        if (lift && card.isConnected) {
+          // Detach in-place so remaining/incoming cards glide smoothly into this slot.
+          const top = card.offsetTop;
+          const left = card.offsetLeft;
+          const width = card.offsetWidth;
+          Object.assign(card.style, {
+            position: "absolute",
+            top: `${top}px`,
+            left: `${left}px`,
+            width: `${width}px`,
+            pointerEvents: "none",
+            zIndex: "0",
+          });
+        }
+        animateSpring(
+          state,
+          lift ? -28 : 16,
+          lift ? 0.86 : 0.94,
+          0,
+          () => {
+            card.remove();
+            if (onDismiss) onDismiss();
+          },
+          { response: lift ? 1.4 : 0.38, maxBlur: lift ? 16 : 10 }
+        );
       },
     };
+  }
+
+  const SUPERSEDE_DELAY_MS = 1500;
+  let factArrivalSeq = 0;
+  const unanchoredFactCards = new Map(); // fact_id -> { el, controller, textEl, seq, supersedeTimer }
+  const unanchoredSupersededFactIds = new Set();
+
+  function dismissCardWithFlip(container, cardMap, fid) {
+    const item = cardMap.get(fid);
+    if (!item) return;
+    if (item.supersedeTimer) {
+      clearTimeout(item.supersedeTimer);
+      item.supersedeTimer = null;
+    }
+    cardMap.delete(fid);
+    const t = factExpiryTimers.get(fid);
+    if (t) clearTimeout(t);
+    factExpiryTimers.delete(fid);
+
+    // Measure surviving cards before detaching the outgoing card for a smooth FLIP glide.
+    const beforeTops = new Map();
+    for (const [otherId, other] of cardMap.entries()) {
+      if (other.el.isConnected) {
+        beforeTops.set(otherId, other.el.getBoundingClientRect().top);
+      }
+    }
+
+    item.controller.dismiss({ lift: true });
+
+    for (const [otherId, prevTop] of beforeTops.entries()) {
+      const other = cardMap.get(otherId);
+      if (!other || !other.el.isConnected) continue;
+      const nextTop = other.el.getBoundingClientRect().top;
+      const dy = prevTop - nextTop;
+      if (Math.abs(dy) > 1) other.controller.nudgeFrom(dy);
+    }
+  }
+
+  function syncFactList(container, cardMap, supersededIds, facts) {
+    const incomingIds = new Set(facts.map((f) => f.fact_id));
+    for (const fid of Array.from(supersededIds)) {
+      if (!incomingIds.has(fid)) supersededIds.delete(fid);
+    }
+
+    const visibleFacts = facts.filter((f) => !supersededIds.has(f.fact_id));
+    const keepIds = new Set(visibleFacts.map((f) => f.fact_id));
+    let changed = false;
+
+    for (const fid of Array.from(cardMap.keys())) {
+      if (!keepIds.has(fid)) {
+        changed = true;
+        dismissCardWithFlip(container, cardMap, fid);
+      }
+    }
+
+    for (const fact of visibleFacts) {
+      const existing = cardMap.get(fact.fact_id);
+      if (existing) {
+        if (existing.textEl.textContent !== (fact.display_text || "")) {
+          existing.textEl.textContent = fact.display_text || "";
+        }
+        continue;
+      }
+      changed = true;
+      const item = buildFactCard(fact, {
+        onRemove: () => {
+          if (cardMap.get(fact.fact_id) === item) cardMap.delete(fact.fact_id);
+        },
+      });
+      item.seq = ++factArrivalSeq;
+      item.supersedeTimer = null;
+      item.el.style.zIndex = "1";
+      cardMap.set(fact.fact_id, item);
+      container.appendChild(item.el);
+    }
+
+    // When a newer reminder arrives while an older one is visible, let them coexist
+    // briefly (~1s) and then gracefully dissolve the older card while the new one glides up.
+    if (cardMap.size > 1) {
+      const ordered = Array.from(cardMap.entries()).sort((a, b) => a[1].seq - b[1].seq);
+      const olderEntries = ordered.slice(0, -1);
+      for (const [oldId, oldItem] of olderEntries) {
+        if (oldItem.supersedeTimer) continue;
+        oldItem.supersedeTimer = setTimeout(() => {
+          oldItem.supersedeTimer = null;
+          supersededIds.add(oldId);
+          dismissCardWithFlip(container, cardMap, oldId);
+        }, SUPERSEDE_DELAY_MS);
+      }
+    }
+
+    return changed;
   }
 
   function renderFacts(people) {
@@ -1086,24 +1250,16 @@
       const facts = (person.highlighted_facts || []).slice(0, 2);
       const entry = activePeopleMap.get(person.profile_id);
       if (entry && entry.anchored) {
-        const key = facts.map((f) => f.fact_id).join(",");
-        if (entry.factIdsKey !== key) {
-          entry.factIdsKey = key;
-          entry.factsEl.replaceChildren();
-          for (const fact of facts) {
-            const card = buildFactCard(fact);
-            entry.factsEl.appendChild(card);
-          }
-          if (person.face_box) {
-            const scale = computeAnchorScale(person.face_box);
-            const { tx, ty, ts } = computeAnchorTarget(person.face_box, entry.el, scale);
-            entry.targetX = tx;
-            entry.targetY = ty;
-            entry.targetScale = ts;
-            if (!entry.rafId) {
-              entry.lastStepTime = null;
-              entry.rafId = requestAnimationFrame((t) => stepAnchorFollow(entry, t));
-            }
+        const changed = syncFactList(entry.factsEl, entry.factCards, entry.supersededFactIds, facts);
+        if (changed && person.face_box) {
+          const scale = computeAnchorScale(person.face_box);
+          const { tx, ty, ts } = computeAnchorTarget(person.face_box, entry.el, scale);
+          entry.targetX = tx;
+          entry.targetY = ty;
+          entry.targetScale = ts;
+          if (!entry.rafId) {
+            entry.lastStepTime = null;
+            entry.rafId = requestAnimationFrame((t) => stepAnchorFollow(entry, t));
           }
         }
       } else {
@@ -1111,19 +1267,10 @@
       }
     }
 
-    const fallbackKey = unanchoredFacts.map((f) => f.fact_id).join(",");
-    if (factsStack.dataset.factIdsKey !== fallbackKey) {
-      factsStack.dataset.factIdsKey = fallbackKey;
-      for (const timer of factExpiryTimers.values()) clearTimeout(timer);
-      factExpiryTimers.clear();
-      factsStack.replaceChildren();
-      for (const fact of unanchoredFacts) {
-        factsStack.appendChild(buildFactCard(fact));
-      }
-    }
+    syncFactList(factsStack, unanchoredFactCards, unanchoredSupersededFactIds, unanchoredFacts);
   }
 
-  function buildFactCard(fact) {
+  function buildFactCard(fact, { delayMs = 0, onRemove = null } = {}) {
     const card = document.createElement("div");
     card.className = "fact-card glass glass-sheen";
 
@@ -1136,19 +1283,24 @@
 
     card.append(dot, text);
 
-    const controller = attachInteractiveSpring(card, () => {
-      const t = factExpiryTimers.get(fact.fact_id);
-      if (t) clearTimeout(t);
-      factExpiryTimers.delete(fact.fact_id);
-    });
+    const controller = attachInteractiveSpring(
+      card,
+      () => {
+        const t = factExpiryTimers.get(fact.fact_id);
+        if (t) clearTimeout(t);
+        factExpiryTimers.delete(fact.fact_id);
+        if (onRemove) onRemove();
+      },
+      { delayMs }
+    );
 
     if (typeof fact.expires_in_ms === "number" && fact.expires_in_ms > 0) {
       const existing = factExpiryTimers.get(fact.fact_id);
       if (existing) clearTimeout(existing);
-      const timer = setTimeout(() => controller.dismiss(), fact.expires_in_ms);
+      const timer = setTimeout(() => controller.dismiss({ lift: true }), fact.expires_in_ms);
       factExpiryTimers.set(fact.fact_id, timer);
     }
-    return card;
+    return { el: card, controller, textEl: text };
   }
 
   const activeMentionedMap = new Map(); // profile_id -> { el, timer }
@@ -1261,12 +1413,20 @@
     const list = (mentionedPeople || []).slice(0, 2);
     const keepIds = new Set(list.map((m) => m.profile_id));
 
-    for (const [pid, entry] of activeMentionedMap.entries()) {
-      if (!keepIds.has(pid)) {
-        if (entry.timer) clearTimeout(entry.timer);
+    function dismissMentioned(pid) {
+      const entry = activeMentionedMap.get(pid);
+      if (!entry) return;
+      if (entry.timer) clearTimeout(entry.timer);
+      activeMentionedMap.delete(pid);
+      entry.el.classList.add("leaving");
+      setTimeout(() => {
         entry.el.remove();
-        activeMentionedMap.delete(pid);
-      }
+        if (activeMentionedMap.size === 0) mentionedAnchor.curX = null;
+      }, 420);
+    }
+
+    for (const [pid] of activeMentionedMap.entries()) {
+      if (!keepIds.has(pid)) dismissMentioned(pid);
     }
 
     for (const person of list) {
@@ -1321,11 +1481,7 @@
       }
       if (entry.timer) clearTimeout(entry.timer);
       const ttl = typeof person.expires_in_ms === "number" && person.expires_in_ms > 0 ? person.expires_in_ms : 7000;
-      entry.timer = setTimeout(() => {
-        entry.el.remove();
-        activeMentionedMap.delete(person.profile_id);
-        if (activeMentionedMap.size === 0) mentionedAnchor.curX = null;
-      }, ttl);
+      entry.timer = setTimeout(() => dismissMentioned(person.profile_id), ttl);
     }
 
     if (list.length > 0) {
