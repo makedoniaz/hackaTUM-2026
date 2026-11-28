@@ -47,6 +47,7 @@
         "fact_id": { "type": "string" },
         "display_text": { "type": "string" },
         "triggered_by": { "type": "string" },
+        "photo_url": { "type": ["string", "null"], "description": "Optional, e.g. /api/photos/<id>; null or absent when the fact has no photo" },
         "expires_in_ms": { "type": "integer", "minimum": 0, "maximum": 15000 }
       }
     },

@@ -44,7 +44,7 @@ Machine-readable JSON Schema for all WebSocket messages: [`ws_messages.schema.js
 1. **`context_update`** (emitted on state change or periodic telemetry tick)
    - `active_people`: capped at 2–3 entries.
    - `last_spoken_human` is `null` when the profile's `last_spoken` is null (HUD omits the line).
-   - `highlighted_facts`: capped at 2 entries per person; `expires_in_ms` counts down from `15000`.
+   - `highlighted_facts`: capped at 2 entries per person; `expires_in_ms` counts down from `15000`. `photo_url` is optional and nullable (`null`/absent = no photo); when set, the HUD fact card shows that image.
    ```json
    {
      "type": "context_update",
@@ -61,6 +61,7 @@ Machine-readable JSON Schema for all WebSocket messages: [`ws_messages.schema.js
              "fact_id": "a7c9e2d4-1b3f-4a68-b5d0-2e9f7c4a1d85",
              "display_text": "Max is Lukas's Golden Retriever",
              "triggered_by": "max",
+             "photo_url": "/api/photos/5d1e0c7a-8b3f-4c92-a6e4-7f2b9d0c1a34",
              "expires_in_ms": 15000
            }
          ]
@@ -116,23 +117,41 @@ Machine-readable JSON Schema for all WebSocket messages: [`ws_messages.schema.js
       "last_spoken": "2026-11-24T15:30:00Z",
       "conversation_starters": ["Ask about his new apartment in Berlin"],
       "embedding_count": 2,
+      "photos": [
+        {
+          "id": "5d1e0c7a-8b3f-4c92-a6e4-7f2b9d0c1a34",
+          "caption": "Max at the lake",
+          "url": "/api/photos/5d1e0c7a-8b3f-4c92-a6e4-7f2b9d0c1a34"
+        }
+      ],
       "facts": [
         {
           "id": "a7c9e2d4-1b3f-4a68-b5d0-2e9f7c4a1d85",
           "profile_id": "3f2b8c1e-5a4d-4e7b-9c21-8d6f0a1b2c3d",
           "trigger_keywords": ["max", "dog", "puppy"],
           "display_text": "Max is Lukas's Golden Retriever",
-          "category": "pet"
+          "category": "pet",
+          "photo_id": "5d1e0c7a-8b3f-4c92-a6e4-7f2b9d0c1a34",
+          "source": "caregiver",
+          "session_id": null,
+          "created_at": "2026-11-20T10:00:00Z"
         }
       ]
     }
   ]
   ```
+  Fact `photo_id` and `session_id` are nullable; `source` is `"caregiver" | "post_call"`.
 * `POST /api/profiles` (`multipart/form-data`)
   * Fields: `name` (str), `relationship` (str), `is_self` (bool, default `false`), `conversation_starters` (JSON array string, optional), `photos` (1–3 image files).
   * Behavior: extracts 512-d embeddings, discards raw images immediately. Returns `400`/`422` if no face is detected in any uploaded photo.
   * Response: `201` created profile object (without raw embeddings).
-* `DELETE /api/profiles/{id}` -> `204 No Content` (cascades to `facts` and `pending_updates`).
+* `DELETE /api/profiles/{id}` -> `204 No Content` (cascades to `facts`, `photos` (rows and files), `links` and `pending_updates`).
+
+### 2.2a Memory Photos
+Caregiver memory photos are stored on-device as `data/photos/<id>.jpg` (EXIF stripped, longest side <= 1024 px). Face-enrolment photos from `POST /api/profiles` are never stored.
+* `POST /api/profiles/{id}/photos` (`multipart/form-data`): `photo` (image file, max 10 MB), `caption` (str, optional). `201` -> `{"id", "caption", "url", "width", "height"}`. `400`/`422` if not a valid image or too large; `404` unknown profile.
+* `GET /api/photos/{id}` -> `200 image/jpeg`. `404` if unknown.
+* `DELETE /api/photos/{id}` -> `204 No Content` (facts referencing it get `photo_id = null`).
 
 ### 2.3 Facts
 * `POST /api/profiles/{id}/facts` (`application/json`)
@@ -140,14 +159,17 @@ Machine-readable JSON Schema for all WebSocket messages: [`ws_messages.schema.js
   {
     "display_text": "Max is Lukas's Golden Retriever",
     "trigger_keywords": ["max", "dog", "puppy"],
-    "category": "pet"
+    "category": "pet",
+    "photo_id": "5d1e0c7a-8b3f-4c92-a6e4-7f2b9d0c1a34"
   }
   ```
-  * Response: `201` created fact object.
+  * `photo_id` is optional (must belong to the same profile, else `422`).
+  * Response: `201` created fact object (fields as in `GET /api/profiles`).
+* `GET /api/facts?source=post_call&since=2026-11-24T00:00:00Z` -> `200` array of fact objects, each with an extra `profile_name`. Both query params are optional; `since` filters on `created_at >=`. Powers the "learned after the call" cards.
 * `DELETE /api/facts/{id}` -> `204 No Content`.
 
 ### 2.4 Pending Updates (Post-Call Caregiver Queue)
-* `GET /api/pending-updates` -> `200`. Returns **only** updates with `status="pending"`; approved/dismissed rows are never returned.
+* `GET /api/pending-updates[?session_id=<uuid>]` -> `200`. Optional `session_id` filters to one call. Returns **only** updates with `status="pending"`; approved/dismissed rows are never returned.
   ```json
   {
     "status": "idle",
@@ -160,6 +182,7 @@ Machine-readable JSON Schema for all WebSocket messages: [`ws_messages.schema.js
         "suggested_fact": "Lukas is moving to Munich next month",
         "suggested_keywords": ["munich", "moving", "apartment"],
         "status": "pending",
+        "session_id": "e2a4b6c8-1d3f-4a5b-8c7d-9e0f1a2b3c4d",
         "created_at": "2026-11-27T22:45:00Z"
       }
     ]
@@ -174,5 +197,22 @@ Machine-readable JSON Schema for all WebSocket messages: [`ws_messages.schema.js
     "category": "location"
   }
   ```
-  * Promotes to `facts` and marks the update `approved` (row kept). Response: `200` created fact object. `404` if the id is unknown or not `pending`.
-* `POST /api/pending-updates/{id}/dismiss` -> `204 No Content`. Marks the update `dismissed` (row kept, never deleted). `404` if the id is unknown or not `pending`.
+  * Promotes to `facts` (`source="post_call"`, same `session_id`) and marks the update `approved` with `resolved_at` set (row kept), in one transaction. Response: `200` created fact object. `404` if the id is unknown or not `pending`.
+* `POST /api/pending-updates/{id}/dismiss` -> `204 No Content`. Marks the update `dismissed` and sets `resolved_at` (row kept, never deleted). `404` if the id is unknown or not `pending`.
+
+### 2.5 Graph & Markdown View (additive, optional)
+* `GET /api/graph` -> `200`
+  ```json
+  {
+    "nodes": [
+      {"id": "3f2b8c1e-...", "type": "profile", "label": "Lukas"},
+      {"id": "a7c9e2d4-...", "type": "fact", "label": "Max is Lukas's Golden Retriever"}
+    ],
+    "edges": [
+      {"from": "3f2b8c1e-...", "to": "a7c9e2d4-...", "label": "fact"},
+      {"from": "3f2b8c1e-...", "to": "9b8a7c6d-...", "label": "son of"}
+    ]
+  }
+  ```
+  `type` is `"profile" | "fact"`. Profile->fact edges come from `facts.profile_id`; profile<->profile edges from `links`.
+* `GET /api/profiles/{id}/markdown` -> `200 text/markdown`. Generated read-only view (name, relationship, last spoken, starters, facts) for LLM context / demo export. Never read back. `404` unknown id.
