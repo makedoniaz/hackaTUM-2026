@@ -30,7 +30,7 @@ let frameTimer = null;
 let ws = null;
 let frameCount = 0;
 let audioCount = 0;
-let previewUntil = 0;
+let mockupFactUntil = 0;
 
 function sendToHud(message) {
   if (!activeTabId) return;
@@ -90,9 +90,24 @@ function connectWebSocket() {
           const self = msg.telemetry.self_filtered ? "Yes" : "No";
           telemFacesEl.textContent = `${faces} / ${self}`;
         }
-        if (Date.now() >= previewUntil) {
-          sendToHud({ type: "HUD_UPDATE", payload: msg, wsState: "Connected" });
+        if (Date.now() < mockupFactUntil && Array.isArray(msg.active_people) && msg.active_people.length > 0) {
+          msg.active_people = msg.active_people.map((p, idx) =>
+            idx === 0 && (!p.highlighted_facts || p.highlighted_facts.length === 0)
+              ? {
+                  ...p,
+                  highlighted_facts: [
+                    {
+                      fact_id: "mockup-fact-1",
+                      display_text: "This is Timur. Your grandson",
+                      triggered_by: "mockup",
+                      expires_in_ms: 15000,
+                    },
+                  ],
+                }
+              : p
+          );
         }
+        sendToHud({ type: "HUD_UPDATE", payload: msg, wsState: "Connected" });
       } else if (msg.type === "error") {
         console.warn("Backend WS error:", msg);
       }
@@ -270,7 +285,8 @@ previewBtn.addEventListener("click", async () => {
     .executeScript({ target: { tabId: targetTabId }, files: ["hud.js"] })
     .catch(() => {});
 
-  previewUntil = Date.now() + 5000;
+  mockupFactUntil = Date.now() + 15000;
+  if (mediaStream) return; // When live capture is active, inject the card onto the live tracked face.
   sendToHud({
     type: "HUD_UPDATE",
     wsState: "Mockup Preview",

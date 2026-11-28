@@ -108,7 +108,12 @@
       gap: 10px;
       max-width: min(380px, 40vw);
       pointer-events: none;
-      will-change: transform;
+      will-change: transform, opacity;
+      transition: opacity 420ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .face-anchor.leaving {
+      opacity: 0;
     }
 
     .face-anchor .fact-card {
@@ -498,27 +503,35 @@
     return { tx, ty };
   }
 
-  function stepAnchorFollow(entry) {
+  function stepAnchorFollow(entry, now) {
     if (reducedMotion.matches) {
       entry.curX = entry.targetX;
       entry.curY = entry.targetY;
       entry.el.style.transform = `translate3d(${entry.curX.toFixed(1)}px, ${entry.curY.toFixed(1)}px, 0)`;
       entry.rafId = null;
+      entry.lastStepTime = null;
       return;
     }
+    const prev = entry.lastStepTime ?? now;
+    const dt = Math.min(0.05, Math.max(0.001, (now - prev) / 1000));
+    entry.lastStepTime = now;
+
     const dx = entry.targetX - entry.curX;
     const dy = entry.targetY - entry.curY;
-    if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) {
+    if (Math.abs(dx) < 0.4 && Math.abs(dy) < 0.4) {
       entry.curX = entry.targetX;
       entry.curY = entry.targetY;
       entry.el.style.transform = `translate3d(${entry.curX.toFixed(1)}px, ${entry.curY.toFixed(1)}px, 0)`;
       entry.rafId = null;
+      entry.lastStepTime = null;
       return;
     }
-    entry.curX += dx * 0.22;
-    entry.curY += dy * 0.22;
+    // Slow, flowy exponential glide (~3.2 rad/s) for a calm, premium drift toward the face.
+    const alpha = 1 - Math.exp(-dt * 3.2);
+    entry.curX += dx * alpha;
+    entry.curY += dy * alpha;
     entry.el.style.transform = `translate3d(${entry.curX.toFixed(1)}px, ${entry.curY.toFixed(1)}px, 0)`;
-    entry.rafId = requestAnimationFrame(() => stepAnchorFollow(entry));
+    entry.rafId = requestAnimationFrame((t) => stepAnchorFollow(entry, t));
   }
 
   function createPersonEntry(person) {
@@ -561,6 +574,7 @@
       targetX: 0,
       targetY: 0,
       rafId: null,
+      lastStepTime: null,
       factIdsKey: "",
     };
   }
@@ -572,8 +586,9 @@
     for (const [pid, entry] of activePeopleMap.entries()) {
       if (!keepIds.has(pid)) {
         if (entry.rafId) cancelAnimationFrame(entry.rafId);
-        entry.el.remove();
         activePeopleMap.delete(pid);
+        entry.el.classList.add("leaving");
+        setTimeout(() => entry.el.remove(), 420);
       }
     }
 
@@ -614,14 +629,19 @@
 
       if (wantsAnchor && person.face_box) {
         const { tx, ty } = computeAnchorTarget(person.face_box, entry.el);
-        entry.targetX = tx;
-        entry.targetY = ty;
         if (entry.curX === null) {
+          entry.targetX = tx;
+          entry.targetY = ty;
           entry.curX = tx;
           entry.curY = ty;
           entry.el.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0)`;
-        } else if (!entry.rafId) {
-          entry.rafId = requestAnimationFrame(() => stepAnchorFollow(entry));
+        } else if (Math.hypot(tx - entry.targetX, ty - entry.targetY) > 10) {
+          entry.targetX = tx;
+          entry.targetY = ty;
+          if (!entry.rafId) {
+            entry.lastStepTime = null;
+            entry.rafId = requestAnimationFrame((t) => stepAnchorFollow(entry, t));
+          }
         }
       }
     }
@@ -810,7 +830,10 @@
             const { tx, ty } = computeAnchorTarget(person.face_box, entry.el);
             entry.targetX = tx;
             entry.targetY = ty;
-            if (!entry.rafId) entry.rafId = requestAnimationFrame(() => stepAnchorFollow(entry));
+            if (!entry.rafId) {
+              entry.lastStepTime = null;
+              entry.rafId = requestAnimationFrame((t) => stepAnchorFollow(entry, t));
+            }
           }
         }
       } else {
