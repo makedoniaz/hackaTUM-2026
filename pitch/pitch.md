@@ -1,23 +1,34 @@
 # Anchor: 3-minute pitch (working draft)
 
-Deck: `showcase/pitch.html` (open it in Chrome, press F11, arrows to move, `R` replays the wheel, `M` toggles sound).
+Deck: `showcase/pitch.html`. **Open it from disk** (double-click → `file:///…/showcase/pitch.html`) in Chrome and press F11.
+Arrows or clicker to move, `R` replays the wheel, `M` toggles sound (ringtone and video sound too).
 Facts and sources: `pitch/research.md`. Track: IMC **IM-CHANGE**, *"Use technology to create positive social impact"*.
 
-**Speakers:** **A** = tells the personal story (slide 2). **B** = opener, IMC, future, close.
+**Speakers:** **A** = tells the personal story (slides 2–3). **B** = opener, demo, IMC, future, close.
 Assign names before the first rehearsal.
+
+**Demo video:** `showcase/assets/videos/recognition.mp4` is *not* in git (31 MB, shows our faces).
+Copy it onto the presentation laptop by hand. If it's missing, the demo slide says so instead of playing.
 
 ## Run of show
 
 | Time | Slide | Who | What happens |
 |---|---|---|---|
 | 0:00 – 0:12 | 1 · "This is Anchor" wheel | B | Wheel spins through family name cards and lands on Anchor |
-| 0:12 – 1:00 | 2 · Memory fades. Connection shouldn't. | A | Personal story, then the problem |
-| *1:00 – 1:55* | *(no slide yet: live demo)* | *B drives, A narrates* | *Proposed, see "What we are still missing"* |
-| 1:55 – 2:20 | 3 · IMC: Turning giving into daily dignity | B | IMC already supports Alzheimer's causes |
-| 2:20 – 2:48 | 4 · Free for every family. Built for charities. | A or B | Distribution and the future of the app |
-| 2:48 – 3:00 | 5 · Thank you (team + QR) | both | Close and ask |
+| 0:12 – 0:50 | 2 · Memory fades. Connection shouldn't. | A | Personal story |
+| 0:50 – 1:08 | 3 · Not one family. Millions. | A | World + Germany figures, then **"So we built this."** |
+| 1:08 – 1:45 | 4 · *(pitch black)* incoming call → demo video | B | Next → ringtone + call from Jafar → click **Accept** → 13 s video |
+| 1:45 – 2:08 | 5 · IMC: Turning giving into daily dignity | B | IMC already supports Alzheimer's causes |
+| 2:08 – 2:42 | 6 · Free for every family. Built for charities. | A or B | Distribution and the future of the app |
+| 2:42 – 3:00 | 7 · Thank you (team + QR) | both | Close and ask |
 
-Without the demo, slides 2–4 each get about 20 s more. Don't fill that time with extra statistics; use it for the story and the future.
+### Demo slide controls (slide 4)
+1. Arrive on slide 4: the screen is **completely black** (no progress bar, controls hidden until you hover them).
+2. Press **next** (arrow, space or clicker): the ringtone plays and *"Incoming video call: Jafar, your grandson"* appears.
+3. **Click Accept** (or press next again): the ringtone stops and the recorded demo plays full-screen.
+4. Press **next** once more to go on to IMC (you can do this mid-video). Going back to slide 4 always resets it to black.
+
+Decline stops the ringing and goes back to black, so you can restart the moment if you need to.
 
 ---
 
@@ -29,7 +40,7 @@ Without the demo, slides 2–4 each get about 20 s more. Don't fill that time wi
 remembering *who* is on the other side of the call can be the hardest part of the conversation.
 This is Anchor."
 
-## Slide 2: The problem (A, ~48 s)
+## Slide 2: The problem (A, ~38 s)
 
 **Ethics (agreed):** the story is only spoken. Nothing personal goes on the slide: no names, relations,
 photos or details. Before the pitch, ask the family member (or their family) whether the story may be told.
@@ -41,39 +52,51 @@ Speak about the person with dignity: what they *still* are, not only what they l
 > and went quiet.] [How that felt for them, and for the family.] [What stayed: the warmth was still there,
 > only the name and the context were gone.]"
 
-**Bridge to the problem (~18 s):**
+**Last line (~6 s), pointing at the three cards:**
 
-> **A:** "That's not just our family. About 57 million people live with dementia worldwide, and
-> Alzheimer's causes 60 to 70% of it. And it's not only memory that fades: about 28% of people with
-> dementia don't use video calls at all, compared with about 3% of healthy older adults. Calls get harder,
-> so they get rarer. Isolation speeds up decline, and two in three caregivers already feel lonely.
-> We wanted the person to walk into every call knowing *who* is there and *what's new* with them."
+> **A:** "*Who is this? When did we last talk? What's new in their life?* Three simple questions,
+> and every call depends on them."
 
-The three cards on the slide (*Who is this? When did we last talk? What's new in their life?*) are exactly
-the three things the Anchor card answers. Point at them on the last sentence.
+The three cards (*Who is this? When did we last talk? What's new in their life?*) are exactly what the
+Anchor card in the demo answers. The audience will recognise them again on slide 4.
 
-## Demo (proposed, ~55 s, not on the deck yet)
+## Slide 3: The scale (A, ~18 s)
 
-> **B (while sharing the Meet window):** "Here's a normal Google Meet call. No new app, no new device.
-> When Maria joins, Anchor puts a quiet card next to her face: *Maria, your sister, you spoke two days ago.*"
+> **A:** "And it's not just our family. 57 million people live with dementia worldwide; Alzheimer's
+> causes 60 to 70% of it. 1.8 million of them are here in Germany. Every three seconds, someone
+> new joins them. And when calls get confusing, people stop calling: about 28% of people with dementia
+> don't use video calls at all.
+> **So we built this.**"
+
+Pause after "So we built this." and press **next**: slide 4 is black. The silence plus the ringtone is the effect.
+
+Figures (`research.md` §1): 57M and ~10M new cases a year (= one every ~3 s) come from WHO (2021 data); 139M by 2050 is a WHO/ADI
+projection; 1.8M and 2.3–2.6M by 2050 come from Deutsche Alzheimer Gesellschaft / DZNE; the 28% (vs ~3% of healthy
+older adults) comes from studies cited in the research brief. Say "about" for every figure.
+
+## Slide 4: Demo: incoming call + recorded video (B, ~37 s)
+
+Video timeline (13 s): the Jafar card appears at ~3 s; Timur walks in at ~9 s and gets his own card plus a
+*birthday* reminder at the top.
+**The video has its own audio track.** Watch it once with sound: if it contains speech, keep quiet while it plays and say the lines below before or after it.
+
+> *(black screen, press next: ringtone)*
 >
-> "Now listen: when she mentions her dog, the card about Bruno appears, plus a photo if the family attached one.
-> It reacts to what's being said, not only to who's on screen."
-
-(Names and facts above match the screenshot; swap them for whatever profiles are seeded on the demo laptop.)
+> **B:** "Imagine you're Jafar's grandmother. Your grandson is calling." *(click Accept)*
 >
-> "If Anchor isn't sure who someone is, it shows nothing. A wrong name is worse than no name, so it never guesses.
-> Strangers are ignored, never stored."
+> *(video plays)* "Anchor quietly tells her who it is: *Jafar, your grandson, you spoke today.*
+> No new app, no new device: it sits on top of the video call she already uses."
 >
-> "After the call, a local language model suggests new facts, like *'Maria is back from Lake Garda'*. They don't go
-> straight into memory: a relative approves them first in the caregiver dashboard. Nothing the AI makes up
-> ever reaches the patient."
+> *(Timur walks in)* "And when someone else joins, she knows him too, and Anchor reminds her it's Timur's
+> birthday, so she can be the first to congratulate him."
 >
-> "Everything you just saw ran on this laptop. No cloud: the video and audio never leave the machine."
+> *(after the video, ~12 s)* "If Anchor isn't sure who someone is, it shows nothing: a wrong name is worse
+> than no name. Strangers are never stored. After the call, a local AI suggests new memories, and a relative
+> approves them first. And everything runs on this laptop: no cloud, the video and audio never leave the device."
 
-Fallback if the live demo fails: switch to the HUD screenshot (hidden slide 3, `assets/call-demo.jpg`) or the recorded video (#16), and keep talking.
+Press **next** to IMC once you finish the last sentence.
 
-## Slide 3: IMC (B, ~25 s)
+## Slide 5: IMC (B, ~23 s)
 
 > **B:** "We built this for the IMC track, and we found something that made it personal for us too.
 > Through *Make Your Mark*, where IMC employees nominate and vote on the causes the foundation supports,
@@ -84,7 +107,7 @@ Fallback if the live demo fails: switch to the HUD screenshot (hidden slide 3, `
 Wording rules: say "has supported", never "partners with" or "endorses". No amounts. Source: IMC Foundation
 annual report on fondseninnederland.nl (`research.md` §2).
 
-## Slide 4: Distribution and the future (A or B, ~28 s)
+## Slide 6: Distribution and the future (A or B, ~34 s)
 
 > "Anchor will always be free for families. Instead of selling it, we distribute it through the organisations
 > families already turn to: Alzheimer societies, dementia networks and research centres like the ones you see here.
@@ -97,7 +120,7 @@ annual report on fondseninnederland.nl (`research.md` §2).
 > Next it runs on a phone, then on smart glasses, so the person gets the same quiet help
 > at the kitchen table, not only on a video call. Same models, same API."
 
-## Slide 5: Close (~12 s)
+## Slide 7: Close (~18 s)
 
 > **B:** "Memory fades, but connection doesn't have to. We're Jafar and Timur, and this is Anchor.
 > Scan the code to see it, and thank you."
@@ -125,16 +148,17 @@ annual report on fondseninnederland.nl (`research.md` §2).
 
 ## What we are still missing
 **Deck**
-1. **No demo slide.** Right now nothing shows the product working; the HUD screenshot slide is hidden. Strongly suggest either a live-demo cue slide after slide 2, or un-hiding slide 3 as a "how it looks" slide while talking through the demo.
-2. **No caregiver side.** The dashboard (enrolment, approval queue, Memory Graph, calendar) never appears. One screenshot would back up the "caregiver-approved" claim.
-3. **No "how it works" or privacy visual.** The strongest differentiators (local, never-guess, embeddings only, approval) are only three pills on slide 4.
-4. **Demo fallback** (#19): backup screenshots per demo step and/or the recorded video (#16, still open), tested with Wi-Fi off.
+1. ~~No demo slide~~ Done (#46): slide 4 plays the recorded demo behind a mock incoming call. Still to do: **copy `recognition.mp4` onto the presentation laptop** and play the slide once there **with sound** (ringtone volume, video audio, projector speakers).
+2. **No caregiver side.** The dashboard (enrolment, approval queue, Memory Graph, calendar) never appears. The demo narration mentions approval, but there's no picture. One screenshot (or a few seconds added to the video) would back it up.
+3. **No "how it works" or privacy visual.** The strongest differentiators (local, never-guess, embeddings only, approval) are only spoken and three pills on slide 6.
+4. **Demo fallback:** the deck no longer needs a live Meet call, which already removes the biggest risk. If the video file is missing, slide 4 says so; keep a copy on a USB stick.
 5. **QR code:** check with two phones that `QR.jpeg` opens https://cme-showcase.pages.dev.
-6. **PDF export** of the deck for the presentation laptop (#19).
+6. **PDF export** of the deck for the presentation laptop (#19). The demo video won't be in a PDF, so the HTML deck is the main path.
 
 **Pitch**
 1. **IMC judging criteria** were never collected (#18). Ask at the booth and adjust the emphasis.
 2. **Speaker A's story:** fill it in, get consent, time it (≤ 30 s).
 3. **Real numbers:** CPU latency for the demo (from the telemetry drawer) and the final outreach counts (#17: 10 messages sent, replies pending).
-4. **The ask is vague.** Decide what we want from the jury and IMC: e.g. an introduction to the IMC Foundation / Make Your Mark, or pilot partners.
-5. **Two timed rehearsals** (#18), plus one on the real projector, audio and Meet account.
+4. **Demo narration vs. video audio:** decide after one watch whether B talks over the video or before and after it.
+5. **The ask is vague.** Decide what we want from the jury and IMC: e.g. an introduction to the IMC Foundation / Make Your Mark, or pilot partners.
+6. **Two timed rehearsals** (#18), plus one on the real projector and speakers.
