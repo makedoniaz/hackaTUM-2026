@@ -6,6 +6,7 @@ Stack/run/test commands are decided there; once settled, fill in the **Project c
 ## Project commands
 Planned; ticket #1 creates them. Update this section if the scaffold differs. Backend uses a Python 3.11 venv in `backend/.venv` (the machine default `python` is 3.14; don't use it).
 - Run: `cd backend && .venv/Scripts/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000`
+- ASR model (one-time download, then fully offline): `cd backend && .venv/Scripts/python -m app.asr download`. Choose the model with `CME_ASR_MODEL` (default `parakeet-tdt-0.6b-v2`); see README "Speech recognition".
 - Test: `cd backend && .venv/Scripts/python -m pytest`   <- required to pass before any merge (includes the replay test over the recorded clip)
 - Lint/format: _TBD_ (no linter added until a ticket says so)
 - Extension: load `extension/` unpacked via `chrome://extensions` (no build step).

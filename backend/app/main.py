@@ -1,3 +1,4 @@
+import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -12,10 +13,17 @@ from .embedder import Embedder, InsightFaceEmbedder
 DASHBOARD_DIR = db.REPO_ROOT / "dashboard"
 
 
+def _preload(transcriber) -> None:
+    try:
+        transcriber.load()
+    except Exception:   # missing model/download failure: the first transcription retries and reports it
+        pass
+
+
 def create_app(db_path: Path | str | None = None, embedder: Embedder | None = None,
                transcriber: asr.Transcriber | None = None,
                extractor: extraction.OllamaExtractor | None = None,
-               photos_dir: Path | str | None = None) -> FastAPI:
+               photos_dir: Path | str | None = None, preload_asr: bool = False) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.db = db.init_db(db_path or db.default_db_path())
@@ -23,6 +31,8 @@ def create_app(db_path: Path | str | None = None, embedder: Embedder | None = No
         app.state.index = vision.build_index(app.state.db)
         if str(db_path) != ":memory:":  # never sweep the real folder from a throwaway DB
             photos.sweep_orphans(app.state.photos_dir, ids)
+        if preload_asr:   # warm the ASR model now so the first sentence of a call is not delayed
+            threading.Thread(target=_preload, args=(app.state.transcriber,), daemon=True).start()
         yield
         app.state.db.close()
 
@@ -55,4 +65,4 @@ def create_app(db_path: Path | str | None = None, embedder: Embedder | None = No
     return app
 
 
-app = create_app()
+app = create_app(preload_asr=True)
