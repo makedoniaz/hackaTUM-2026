@@ -11,6 +11,7 @@ const frameCountEl = document.getElementById("frame-count");
 const audioCountEl = document.getElementById("audio-count");
 const errorMsgEl = document.getElementById("error-msg");
 const reconnectBtn = document.getElementById("reconnect-btn");
+const newSessionBtn = document.getElementById("new-session-btn");
 const previewBtn = document.getElementById("preview-btn");
 const endBtn = document.getElementById("end-btn");
 const videoEl = document.getElementById("capture-video");
@@ -296,6 +297,17 @@ endBtn.addEventListener("click", () => {
 
 reconnectBtn.addEventListener("click", () => {
   connectWebSocket();
+});
+
+newSessionBtn.addEventListener("click", async () => {
+  let targetTabId = activeTabId;
+  if (!targetTabId) {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    targetTabId = tab?.id ?? null;
+    activeTabId = targetTabId;
+  }
+  if (!targetTabId) return;
+  sendToHud({ type: "HUD_RESET_SESSION" });
 });
 
 previewBtn.addEventListener("click", async () => {

@@ -487,7 +487,8 @@
   shadow.append(style, root);
 
   const factExpiryTimers = new Map();
-  const activePeopleMap = new Map(); // profile_id -> { el, nameEl, subEl, initialsEl, factsEl, anchored, curX, curY, targetX, targetY, rafId, factIdsKey }
+  const activePeopleMap = new Map(); // profile_id -> { el, nameEl, subEl, initialsEl, factsEl, ... }
+  const seenProfileIds = new Set();  // profile_ids whose 7s intro pill already played this session
 
   function computeAnchorScale(box) {
     // Map normalized face height ~0.06..0.34 -> scale 0.52..1.0 (1.5x stronger depth scaling, current size is max).
@@ -604,7 +605,7 @@
     }, 7000);
   }
 
-  function createPersonEntry(person) {
+  function createPersonEntry(person, forceShowPill = false) {
     const wrap = document.createElement("div");
     wrap.className = "face-anchor";
 
@@ -655,7 +656,12 @@
       lastStepTime: null,
       factIdsKey: "",
     };
-    schedulePillAutoHide(entry);
+    if (forceShowPill || !seenProfileIds.has(person.profile_id)) {
+      seenProfileIds.add(person.profile_id);
+      schedulePillAutoHide(entry);
+    } else {
+      pill.style.display = "none";
+    }
     return entry;
   }
 
@@ -677,10 +683,11 @@
     for (const person of list) {
       let entry = activePeopleMap.get(person.profile_id);
       if (!entry) {
-        entry = createPersonEntry(person);
+        entry = createPersonEntry(person, forceShowPill);
         activePeopleMap.set(person.profile_id, entry);
         root.appendChild(entry.el);
       } else if (forceShowPill) {
+        seenProfileIds.add(person.profile_id);
         schedulePillAutoHide(entry);
       }
 
@@ -993,14 +1000,24 @@
     if (!message?.type) return;
 
     if (message.type === "HUD_SHOW") {
+      seenProfileIds.clear();
       root.classList.add("visible");
       updateTelemetry(null, message.wsState || "Connecting...");
+    } else if (message.type === "HUD_RESET_SESSION") {
+      seenProfileIds.clear();
+      root.classList.add("visible");
+      for (const [pid, entry] of activePeopleMap.entries()) {
+        seenProfileIds.add(pid);
+        schedulePillAutoHide(entry);
+      }
     } else if (message.type === "HUD_SHOW_PROFILES") {
       root.classList.add("visible");
-      for (const entry of activePeopleMap.values()) {
+      for (const [pid, entry] of activePeopleMap.entries()) {
+        seenProfileIds.add(pid);
         schedulePillAutoHide(entry);
       }
     } else if (message.type === "HUD_HIDE") {
+      seenProfileIds.clear();
       root.classList.remove("visible");
       renderPeople([]);
       renderFacts([]);
