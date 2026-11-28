@@ -13,6 +13,7 @@ const errorMsgEl = document.getElementById("error-msg");
 const reconnectBtn = document.getElementById("reconnect-btn");
 const newSessionBtn = document.getElementById("new-session-btn");
 const previewBtn = document.getElementById("preview-btn");
+const reminderBtn = document.getElementById("reminder-btn");
 const asrDebugBtn = document.getElementById("asr-debug-btn");
 const endBtn = document.getElementById("end-btn");
 const videoEl = document.getElementById("capture-video");
@@ -35,6 +36,7 @@ let audioCount = 0;
 let lastStreamId = null;
 let sessionLive = false; // true from a successful start until the session ends; end_session goes out at most once
 let sessionUrl = null; // origin + path of the call tab when capture started (to detect leaving the meeting)
+let reminderPreview = null; // { person, untilMs }
 const avatarCache = new Map();
 
 async function resolveAvatarDataUrl(url) {
@@ -55,14 +57,26 @@ async function resolveAvatarDataUrl(url) {
 }
 
 async function hydrateAvatars(msg) {
-  if (!Array.isArray(msg?.active_people)) return msg;
-  await Promise.all(
-    msg.active_people.map(async (p) => {
+  const tasks = [];
+  if (Array.isArray(msg?.active_people)) {
+    for (const p of msg.active_people) {
       if (p.avatar_url) {
-        p.avatar_url = await resolveAvatarDataUrl(p.avatar_url);
+        tasks.push(resolveAvatarDataUrl(p.avatar_url).then((u) => { p.avatar_url = u; }));
       }
-    })
-  );
+    }
+  }
+  if (Array.isArray(msg?.mentioned_people)) {
+    for (const m of msg.mentioned_people) {
+      if (Array.isArray(m.photo_urls)) {
+        tasks.push(
+          Promise.all(m.photo_urls.map((u) => resolveAvatarDataUrl(u))).then((urls) => {
+            m.photo_urls = urls.filter(Boolean);
+          })
+        );
+      }
+    }
+  }
+  await Promise.all(tasks);
   return msg;
 }
 
@@ -135,6 +149,9 @@ function connectWebSocket() {
         }
         await hydrateAvatars(msg);
         if (!isCurrent()) return;
+        if (reminderPreview && Date.now() < reminderPreview.untilMs && (!msg.mentioned_people || msg.mentioned_people.length === 0)) {
+          msg.mentioned_people = [{ ...reminderPreview.person, expires_in_ms: Math.max(100, reminderPreview.untilMs - Date.now()) }];
+        }
         sendToHud({ type: "HUD_UPDATE", payload: msg, wsState: "Connected" });
       } else if (msg.type === "error") {
         console.warn("Backend WS error:", msg);
@@ -358,6 +375,83 @@ newSessionBtn.addEventListener("click", async () => {
 });
 
 let asrDebugVisible = false;
+reminderBtn.addEventListener("click", async () => {
+  let targetTabId = activeTabId;
+  if (!targetTabId) {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    targetTabId = tab?.id ?? null;
+    activeTabId = targetTabId;
+  }
+  if (!targetTabId) return;
+
+  await chrome.scripting
+    .executeScript({ target: { tabId: targetTabId }, files: ["hud.js"] })
+    .catch(() => {});
+
+  let person = {
+    profile_id: "reminder-timur",
+    name: "Timur",
+    relationship: "Your Grandson",
+    initials: "TM",
+    last_spoken_human: null,
+    facts: [
+      "Lives in Munich",
+      "Has a girlfriend named Laura",
+      "Has a peanut allergy",
+    ],
+    photo_urls: [],
+    expires_in_ms: 7000,
+  };
+
+  try {
+    const res = await fetch("http://localhost:8000/api/profiles");
+    if (res.ok) {
+      const profiles = await res.json();
+      const timur = profiles.find((p) => p.name?.toLowerCase() === "timur") || profiles.find((p) => !p.is_self);
+      if (timur) {
+        const info = (timur.facts || []).map((f) => f.display_text);
+        for (const s of timur.conversation_starters || []) {
+          if (!info.includes(s) && info.length < 3) info.push(s);
+        }
+        person = {
+          profile_id: timur.id,
+          name: timur.name,
+          relationship: timur.relationship,
+          initials: timur.name.slice(0, 2).toUpperCase(),
+          last_spoken_human: null,
+          facts: info.slice(0, 3),
+          photo_urls: (timur.photos || []).slice(0, 6).map((ph) => `http://localhost:8000${ph.url}`),
+          expires_in_ms: 7000,
+        };
+      }
+    }
+  } catch {
+    // Fallback to static Timur reminder if backend is offline.
+  }
+
+  const payload = await hydrateAvatars({
+    type: "context_update",
+    active_people: [],
+    mentioned_people: [person],
+    telemetry: {
+      vision_latency_ms: 28,
+      asr_latency_ms: 145,
+      processing_mode: "100% LOCAL (REMINDER)",
+      faces_detected: 1,
+      self_filtered: false,
+    },
+  });
+
+  reminderPreview = { person: payload.mentioned_people[0], untilMs: Date.now() + 7000 };
+  if (mediaStream) return; // Live WS updates will render it near your active face within 125ms.
+
+  sendToHud({
+    type: "HUD_UPDATE",
+    wsState: "Reminder Preview",
+    payload,
+  });
+});
+
 asrDebugBtn.addEventListener("click", async () => {
   let targetTabId = activeTabId;
   if (!targetTabId) {

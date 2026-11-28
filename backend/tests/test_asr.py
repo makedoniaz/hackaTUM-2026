@@ -241,3 +241,21 @@ def test_ws_transcriber_failure_does_not_end_call(env):
         time.sleep(0.2)
         ws.send_json({"type": "end_session"})
         assert ws.receive_json()["type"] == "session_ended"
+
+
+def test_ws_mention_other_person_shows_photos(env):
+    c, _, tr = env
+    db = c.app.state.db
+    with db:
+        db.execute("INSERT INTO profiles (id, name, relationship, is_self) VALUES ('laura', 'Laura', 'Girlfriend', 0)")
+        db.execute("INSERT INTO photos (id, profile_id, width, height) VALUES ('lp1', 'laura', 100, 100)")
+    tr.text = "I saw Laura yesterday"
+    with c.websocket_connect("/ws/session") as ws:
+        enter(ws)
+        ws.send_json(audio_msg())
+        upd = next_update(ws)
+    assert len(upd["mentioned_people"]) == 1
+    m = upd["mentioned_people"][0]
+    assert m["name"] == "Laura"
+    assert m["relationship"] == "Girlfriend"
+    assert m["photo_urls"] == ["http://localhost:8000/api/photos/lp1"]

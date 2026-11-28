@@ -69,6 +69,7 @@ class Session:
         self.ended = False
         self.transcript = ""       # RAM-only, overlap-deduplicated; discarded when the call ends
         self.highlights = asr.HighlightTracker()
+        self.mentions = asr.MentionTracker()
         self.asr_latency_ms: int | None = None
         self.last_asr_text: str | None = None
         self.frames_dropped = 0   # internal counter; not part of the WS contract
@@ -103,10 +104,39 @@ class Session:
                 "face_box": self.tracker.face_box_for(pid),
                 "highlighted_facts": self.highlights.snapshot(pid, now_ms),
             })
+        mentioned = []
+        for pid, expires_in_ms in self.mentions.snapshot(now_ms, self.tracker.active):
+            row = conn.execute("SELECT * FROM profiles WHERE id = ?", (pid,)).fetchone()
+            if row is None:
+                continue
+            photos = conn.execute(
+                "SELECT id FROM photos WHERE profile_id = ? ORDER BY created_at, id LIMIT 6",
+                (pid,),
+            ).fetchall()
+            m_facts = conn.execute(
+                "SELECT display_text FROM facts WHERE profile_id = ? ORDER BY created_at, id LIMIT 3",
+                (pid,),
+            ).fetchall()
+            starters = json.loads(row["conversation_starters"])
+            info_items = [f["display_text"] for f in m_facts]
+            for s in starters:
+                if s not in info_items and len(info_items) < 3:
+                    info_items.append(s)
+            mentioned.append({
+                "profile_id": pid,
+                "name": row["name"],
+                "relationship": row["relationship"],
+                "initials": vision.initials(row["name"]),
+                "last_spoken_human": vision.humanize_last_spoken(row["last_spoken"]),
+                "facts": info_items,
+                "photo_urls": [f"http://localhost:8000/api/photos/{p['id']}" for p in photos],
+                "expires_in_ms": expires_in_ms,
+            })
         t = self.last_telemetry
         return {
             "type": "context_update",
             "active_people": people,
+            "mentioned_people": mentioned,
             "telemetry": {
                 "vision_latency_ms": t["vision_latency_ms"],
                 "asr_latency_ms": self.asr_latency_ms,
@@ -179,7 +209,14 @@ class Session:
             if asr.is_silent(pcm):
                 continue
             facts = self._active_facts()
+            active_set = set(self.tracker.active)
+            other_people = [
+                (r["id"], r["name"])
+                for r in self.app.state.db.execute("SELECT id, name FROM profiles WHERE is_self = 0")
+                if r["id"] not in active_set
+            ]
             keywords = [k for fs in facts.values() for f in fs for k in f[2]]
+            keywords.extend(name for _, name in other_people)
             try:
                 text, latency = await asyncio.to_thread(
                     self._transcribe, pcm, " ".join(dict.fromkeys(keywords)) or None)
@@ -196,6 +233,9 @@ class Session:
                         hit = asr.find_keyword(norm, kws)
                         if hit:
                             self.highlights.trigger(pid, fact_id, display, hit, photo_id, now_ms)
+                for pid, name in other_people:
+                    if asr.find_keyword(norm, [name]):
+                        self.mentions.trigger(pid, now_ms)
             await self.send(self.build_update())
 
     # ---- end of call ----------------------------------------------------------------------

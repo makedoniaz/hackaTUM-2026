@@ -238,6 +238,82 @@
       padding-right: 18px;
     }
 
+    /* Mentioned-person photo & info cards (gently near face, or lower-center fallback) */
+    .mentioned-stack {
+      position: fixed;
+      top: 0;
+      left: 0;
+      transform-origin: top left;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 12px;
+      min-width: 280px;
+      max-width: min(360px, 34vw);
+      pointer-events: none;
+      will-change: transform;
+    }
+
+    .mentioned-card {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 18px 22px;
+      border-radius: 24px;
+      width: 100%;
+      pointer-events: auto;
+      animation: cme-card-bloom 560ms cubic-bezier(0.16, 1, 0.3, 1) both;
+      will-change: transform, opacity, filter;
+    }
+
+    .mentioned-title {
+      font-size: 28px;
+      font-weight: 600;
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+    }
+
+    .mentioned-card .person-sub {
+      font-size: 17px;
+    }
+
+    .mentioned-name-orange {
+      color: #fb923c;
+    }
+
+    .mentioned-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .mentioned-facts {
+      margin: 0;
+      padding-left: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 19px;
+      line-height: 1.38;
+      color: rgba(255, 255, 255, 0.92);
+    }
+
+    .mentioned-photos {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .mentioned-photo {
+      width: 86px;
+      height: 86px;
+      object-fit: cover;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.34);
+    }
+
     /* Bottom-left ASR debug pill */
     .asr-debug-pill {
       position: fixed;
@@ -447,6 +523,9 @@
   const factsStack = document.createElement("div");
   factsStack.className = "facts-stack";
 
+  const mentionedStack = document.createElement("div");
+  mentionedStack.className = "mentioned-stack";
+
   const asrDebugPill = document.createElement("div");
   asrDebugPill.className = "asr-debug-pill glass";
   asrDebugPill.textContent = "ASR Debug: listening…";
@@ -505,7 +584,7 @@
 
   controlBar.append(gearBtn, endCallBtn);
   controlsWrap.append(telemetryDrawer, controlBar);
-  root.append(factsStack, asrDebugPill, controlsWrap);
+  root.append(factsStack, mentionedStack, asrDebugPill, controlsWrap);
   shadow.append(style, root);
 
   const factExpiryTimers = new Map();
@@ -1002,6 +1081,190 @@
     return card;
   }
 
+  const activeMentionedMap = new Map(); // profile_id -> { el, timer }
+  const mentionedAnchor = { curX: null, curY: null, curScale: 1, targetX: 0, targetY: 0, targetScale: 1, side: "right", rafId: null, lastTime: null };
+  let lastKnownFaceBox = null;
+
+  function applyMentionedTransform() {
+    mentionedStack.style.transform =
+      `translate3d(${mentionedAnchor.curX.toFixed(1)}px, ${mentionedAnchor.curY.toFixed(1)}px, 0) scale(${mentionedAnchor.curScale.toFixed(4)})`;
+  }
+
+  function stepMentionedPosition(now) {
+    const prev = mentionedAnchor.lastTime ?? now;
+    const dt = Math.min(0.05, Math.max(0.001, (now - prev) / 1000));
+    mentionedAnchor.lastTime = now;
+    const dx = mentionedAnchor.targetX - mentionedAnchor.curX;
+    const dy = mentionedAnchor.targetY - mentionedAnchor.curY;
+    const ds = mentionedAnchor.targetScale - mentionedAnchor.curScale;
+    if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && Math.abs(ds) < 0.002) {
+      mentionedAnchor.curX = mentionedAnchor.targetX;
+      mentionedAnchor.curY = mentionedAnchor.targetY;
+      mentionedAnchor.curScale = mentionedAnchor.targetScale;
+      applyMentionedTransform();
+      mentionedAnchor.rafId = null;
+      mentionedAnchor.lastTime = null;
+      return;
+    }
+    // Very slow, subtle drift (~0.45 rad/s) so it stays calm and barely shifts.
+    const alpha = 1 - Math.exp(-dt * 0.45);
+    mentionedAnchor.curX += dx * alpha;
+    mentionedAnchor.curY += dy * alpha;
+    mentionedAnchor.curScale += ds * alpha;
+    applyMentionedTransform();
+    mentionedAnchor.rafId = requestAnimationFrame(stepMentionedPosition);
+  }
+
+  function positionMentionedNearFace(activePeople, snapImmediate = false) {
+    const vw = window.innerWidth || 1280;
+    const vh = window.innerHeight || 720;
+    const liveBox = (activePeople || []).find((p) => p.face_box)?.face_box;
+    if (liveBox) lastKnownFaceBox = liveBox;
+    const box = liveBox || lastKnownFaceBox;
+    const cardW = mentionedStack.offsetWidth || 340;
+    const cardH = mentionedStack.offsetHeight || 240;
+    const margin = 24;
+    const faceGap = 28;
+
+    let tx = vw - cardW - margin;
+    let ty = Math.max(margin, vh * 0.18);
+    let ts = 1;
+    if (box) {
+      const fx = box.x * vw;
+      const fy = box.y * vh;
+      const fw = box.w * vw;
+      const faceCenterX = fx + fw / 2;
+
+      // Pick outer left or right edge with hysteresis so the card never crosses through the face.
+      if (snapImmediate || mentionedAnchor.curX === null) {
+        mentionedAnchor.side = faceCenterX <= vw * 0.5 ? "right" : "left";
+      } else if (mentionedAnchor.side === "right" && faceCenterX > vw * 0.58) {
+        mentionedAnchor.side = "left";
+      } else if (mentionedAnchor.side === "left" && faceCenterX < vw * 0.42) {
+        mentionedAnchor.side = "right";
+      }
+
+      const useRight = mentionedAnchor.side === "right";
+      const zoneStart = useRight ? (fx + fw + faceGap) : margin;
+      const zoneEnd = useRight ? (vw - margin) : (fx - faceGap);
+      const availW = Math.max(0, zoneEnd - zoneStart);
+      ts = Math.max(0.68, Math.min(1, availW / cardW));
+      const scaledW = cardW * ts;
+      const scaledH = cardH * ts;
+
+      // Center the card in the middle of the larger open space beside the face.
+      tx = zoneStart + (availW - scaledW) / 2;
+      tx = Math.max(margin, Math.min(vw - scaledW - margin, tx));
+      ty = Math.max(margin, Math.min(vh - scaledH - margin, fy - scaledH * 0.08));
+    }
+
+    if (snapImmediate || mentionedAnchor.curX === null) {
+      if (mentionedAnchor.rafId) {
+        cancelAnimationFrame(mentionedAnchor.rafId);
+        mentionedAnchor.rafId = null;
+      }
+      mentionedAnchor.curX = tx;
+      mentionedAnchor.curY = ty;
+      mentionedAnchor.curScale = ts;
+      mentionedAnchor.targetX = tx;
+      mentionedAnchor.targetY = ty;
+      mentionedAnchor.targetScale = ts;
+      applyMentionedTransform();
+    } else if (
+      Math.hypot(tx - mentionedAnchor.targetX, ty - mentionedAnchor.targetY) > 40 ||
+      Math.abs(ts - mentionedAnchor.targetScale) > 0.05
+    ) {
+      mentionedAnchor.targetX = tx;
+      mentionedAnchor.targetY = ty;
+      mentionedAnchor.targetScale = ts;
+      if (!mentionedAnchor.rafId) {
+        mentionedAnchor.lastTime = null;
+        mentionedAnchor.rafId = requestAnimationFrame(stepMentionedPosition);
+      }
+    }
+  }
+
+  function renderMentioned(mentionedPeople, activePeople) {
+    const liveBox = (activePeople || []).find((p) => p.face_box)?.face_box;
+    if (liveBox) lastKnownFaceBox = liveBox;
+    const wasEmpty = activeMentionedMap.size === 0;
+    const list = (mentionedPeople || []).slice(0, 2);
+    const keepIds = new Set(list.map((m) => m.profile_id));
+
+    for (const [pid, entry] of activeMentionedMap.entries()) {
+      if (!keepIds.has(pid)) {
+        if (entry.timer) clearTimeout(entry.timer);
+        entry.el.remove();
+        activeMentionedMap.delete(pid);
+      }
+    }
+
+    for (const person of list) {
+      let entry = activeMentionedMap.get(person.profile_id);
+      if (!entry) {
+        const card = document.createElement("div");
+        card.className = "mentioned-card glass glass-sheen";
+
+        const title = document.createElement("div");
+        title.className = "mentioned-title";
+        const nameSpan = document.createElement("span");
+        nameSpan.className = "mentioned-name-orange";
+        nameSpan.textContent = person.name || "";
+        title.append("Do you remember ", nameSpan, "?");
+
+        const sub = document.createElement("div");
+        sub.className = "person-sub";
+        sub.textContent = [person.relationship, person.last_spoken_human ? `Spoken ${person.last_spoken_human}` : null]
+          .filter(Boolean)
+          .join(" · ");
+        card.append(title, sub);
+
+        const facts = (person.facts || []).slice(0, 3);
+        if (facts.length > 0) {
+          const ul = document.createElement("ul");
+          ul.className = "mentioned-facts";
+          for (const f of facts) {
+            const li = document.createElement("li");
+            li.textContent = f;
+            ul.appendChild(li);
+          }
+          card.appendChild(ul);
+        }
+
+        const photos = (person.photo_urls || []).slice(0, 6);
+        if (photos.length > 0) {
+          const gallery = document.createElement("div");
+          gallery.className = "mentioned-photos";
+          for (const url of photos) {
+            const img = document.createElement("img");
+            img.className = "mentioned-photo";
+            img.src = url;
+            img.alt = person.name || "";
+            gallery.appendChild(img);
+          }
+          card.appendChild(gallery);
+        }
+
+        mentionedStack.appendChild(card);
+        entry = { el: card, timer: null };
+        activeMentionedMap.set(person.profile_id, entry);
+      }
+      if (entry.timer) clearTimeout(entry.timer);
+      const ttl = typeof person.expires_in_ms === "number" && person.expires_in_ms > 0 ? person.expires_in_ms : 7000;
+      entry.timer = setTimeout(() => {
+        entry.el.remove();
+        activeMentionedMap.delete(person.profile_id);
+        if (activeMentionedMap.size === 0) mentionedAnchor.curX = null;
+      }, ttl);
+    }
+
+    if (list.length > 0) {
+      positionMentionedNearFace(activePeople, wasEmpty);
+    } else if (activeMentionedMap.size === 0) {
+      mentionedAnchor.curX = null;
+    }
+  }
+
   function updateTelemetry(telemetry, wsState) {
     if (telemetry) {
       if (telemetry.processing_mode) modeBadge.textContent = telemetry.processing_mode;
@@ -1087,12 +1350,14 @@
       root.classList.remove("visible");
       renderPeople([]);
       renderFacts([]);
+      renderMentioned([]);
     } else if (message.type === "HUD_UPDATE") {
       root.classList.add("visible");
       const data = message.payload;
       if (data?.type === "context_update") {
         renderPeople(data.active_people, Boolean(message.forceShowPill));
         renderFacts(data.active_people);
+        renderMentioned(data.mentioned_people, data.active_people);
         updateTelemetry(data.telemetry, message.wsState);
       } else {
         updateTelemetry(null, message.wsState);

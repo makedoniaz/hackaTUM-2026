@@ -78,6 +78,21 @@
         "face_box": { "oneOf": [{ "$ref": "#/$defs/face_box" }, { "type": "null" }] }
       }
     },
+    "mentioned_person": {
+      "type": "object",
+      "required": ["profile_id", "name", "relationship", "initials", "photo_urls", "expires_in_ms"],
+      "additionalProperties": false,
+      "properties": {
+        "profile_id": { "type": "string" },
+        "name": { "type": "string" },
+        "relationship": { "type": "string" },
+        "initials": { "type": "string" },
+        "last_spoken_human": { "type": ["string", "null"] },
+        "facts": { "type": "array", "maxItems": 6, "items": { "type": "string" } },
+        "photo_urls": { "type": "array", "maxItems": 6, "items": { "type": "string" } },
+        "expires_in_ms": { "type": "integer", "minimum": 0, "maximum": 15000 }
+      }
+    },
     "context_update": {
       "type": "object",
       "required": ["type", "active_people", "telemetry"],
@@ -85,6 +100,7 @@
       "properties": {
         "type": { "const": "context_update" },
         "active_people": { "type": "array", "maxItems": 3, "items": { "$ref": "#/$defs/active_person" } },
+        "mentioned_people": { "type": "array", "maxItems": 2, "items": { "$ref": "#/$defs/mentioned_person" } },
         "telemetry": {
           "type": "object",
           "required": ["vision_latency_ms", "asr_latency_ms", "processing_mode", "faces_detected", "self_filtered"],

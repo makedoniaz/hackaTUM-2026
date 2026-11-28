@@ -178,3 +178,29 @@ class HighlightTracker:
     def retain_only(self, active_ids) -> None:
         for pid in [p for p in self._cards if p not in set(active_ids)]:
             del self._cards[pid]
+
+
+MAX_MENTIONED_PEOPLE = 2
+MENTION_TTL_MS = 7000
+
+
+class MentionTracker:
+    """Tracks non-active people mentioned by name in speech (7 s TTL, max 2)."""
+
+    def __init__(self) -> None:
+        self._mentions: dict[str, tuple[int, int]] = {}  # pid -> (expires_at_ms, triggered_at_ms)
+
+    def trigger(self, profile_id: str, now_ms: int) -> None:
+        if profile_id in self._mentions:
+            self._mentions[profile_id] = (now_ms + MENTION_TTL_MS, now_ms)
+            return
+        if len(self._mentions) >= MAX_MENTIONED_PEOPLE:
+            oldest = min(self._mentions, key=lambda pid: self._mentions[pid][1])
+            del self._mentions[oldest]
+        self._mentions[profile_id] = (now_ms + MENTION_TTL_MS, now_ms)
+
+    def snapshot(self, now_ms: int, exclude_ids) -> list[tuple[str, int]]:
+        excluded = set(exclude_ids)
+        for pid in [p for p, (exp, _) in self._mentions.items() if exp <= now_ms or p in excluded]:
+            del self._mentions[pid]
+        return [(pid, min(MENTION_TTL_MS, exp - now_ms)) for pid, (exp, _) in self._mentions.items()]
