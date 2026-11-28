@@ -228,8 +228,8 @@ function cameraWidget(onCapture, { guide } = {}, ...extra) {
 }
 
 // ----------------------------------------------------------------- router
-const routes = { people: renderPeople, add: renderAdd, pending: renderPending, calendar: renderCalendar, "asr-test": renderAsrTest };  // asr-test.js
-const titles = { people: "People", add: "Add person", pending: "Pending updates", calendar: "Calendar", "asr-test": "Speech test" };
+const routes = { people: renderPeople, graph: renderGraph, add: renderAdd, pending: renderPending, calendar: renderCalendar, "asr-test": renderAsrTest };  // graph.js, asr-test.js
+const titles = { people: "People", graph: "Graph", add: "Add person", pending: "Pending updates", calendar: "Calendar", "asr-test": "Speech test" };
 let firstRoute = true;
 
 function route() {
