@@ -52,11 +52,54 @@ async function guard(btn, fn) {
   try { await fn(); } catch (e) { toast(e.message, true); } finally { btn.disabled = false; }
 }
 
+// ----------------------------------------------------------------- camera
+let cameraStream = null;
+function stopCamera() {
+  if (cameraStream) cameraStream.getTracks().forEach((t) => t.stop());
+  cameraStream = null;
+}
+
+// "Take photo" button: asks for camera access, shows a live preview, and hands a JPEG File to onCapture.
+// getUserMedia only works on https or http://localhost, which is how the backend serves this page.
+function cameraWidget(onCapture) {
+  const box = h("div", { class: "camera" });
+  const open = h("button", { type: "button", onclick: () => start() }, "Take photo");
+  box.append(open);
+
+  async function start() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia)
+      return toast("Camera not available. Open this page via http://localhost:8000/caregiver", true);
+    stopCamera();
+    try {
+      cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
+    } catch (e) {
+      return toast(e.name === "NotAllowedError" ? "Camera permission was denied" : "Could not open camera: " + e.message, true);
+    }
+    const video = h("video", { autoplay: true, playsinline: true, muted: true });
+    video.srcObject = cameraStream;
+    const close = () => { stopCamera(); box.replaceChildren(open); };
+    const snap = h("button", { type: "button", class: "primary", onclick: () => {
+      if (!video.videoWidth) return toast("Camera is still starting, try again", true);
+      const canvas = document.createElement("canvas");
+      canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+      canvas.getContext("2d").drawImage(video, 0, 0);
+      canvas.toBlob((blob) => {
+        if (!blob) return toast("Could not capture photo", true);
+        onCapture(new File([blob], `camera-${Date.now()}.jpg`, { type: "image/jpeg" }));
+        close();
+      }, "image/jpeg", 0.92);
+    } }, "Capture");
+    box.replaceChildren(video, h("div", { class: "actions" }, snap, h("button", { type: "button", onclick: close }, "Cancel")));
+  }
+  return box;
+}
+
 // ----------------------------------------------------------------- router
 const routes = { people: renderPeople, add: renderAdd, pending: renderPending };
 
 function route() {
   clearInterval(pollTimer);
+  stopCamera();
   editing.clear();
   const [, name = "people", arg] = location.hash.split("/");
   document.querySelectorAll(".nav a").forEach((a) =>
@@ -90,10 +133,17 @@ async function renderProfile(id) {
 
   const photoInput = h("input", { type: "file", accept: "image/*" });
   const caption = h("input", { type: "text", placeholder: "Caption (optional)" });
+  let shot = null;   // photo taken with the camera; wins over the file input
+  const shotPreview = h("div", { class: "photos" });
+  const camera = cameraWidget((f) => {
+    shot = f;
+    shotPreview.replaceChildren(h("figure", {}, h("img", { src: URL.createObjectURL(f), alt: "Captured photo" })));
+  });
   const addPhoto = h("button", { onclick: (e) => guard(e.target, async () => {
-    if (!photoInput.files[0]) throw new Error("Choose a photo first");
+    const file = shot || photoInput.files[0];
+    if (!file) throw new Error("Take or choose a photo first");
     const fd = new FormData();
-    fd.append("photo", photoInput.files[0]);
+    fd.append("photo", file);
     if (caption.value) fd.append("caption", caption.value);
     await api(`/profiles/${id}/photos`, { method: "POST", body: fd });
     toast("Photo added"); await reload();
@@ -123,7 +173,7 @@ async function renderProfile(id) {
           await api("/photos/" + ph.id, { method: "DELETE" }); await reload();
         }) }, "×")))),
     p.photos.length ? null : h("p", { class: "muted" }, "No display photos yet."),
-    h("div", { class: "card" }, photoInput, caption, h("div", { class: "actions" }, addPhoto)),
+    h("div", { class: "card" }, camera, shotPreview, photoInput, caption, h("div", { class: "actions" }, addPhoto)),
 
     h("h3", {}, "Facts"),
     h("div", { class: "card" },
@@ -153,32 +203,45 @@ async function renderAdd() {
   const rel = h("input", { type: "text", required: true, placeholder: "e.g. Your Grandson" });
   const isSelf = h("input", { type: "checkbox" });
   const starters = h("textarea", { placeholder: "One conversation starter per line (optional)" });
-  const files = h("input", { type: "file", accept: "image/*", multiple: true, required: true });
+  const files = h("input", { type: "file", accept: "image/*", multiple: true });
   const submit = h("button", { class: "primary", type: "submit" }, "Enroll");
   const result = h("div");
 
+  let shots = [];   // photos taken with the camera; combined with the file input on submit
+  const shotList = h("div", { class: "photos" });
+  const drawShots = () => shotList.replaceChildren(...shots.map((f, i) =>
+    h("figure", {}, h("img", { src: URL.createObjectURL(f), alt: "Captured photo" }),
+      h("button", { type: "button", class: "danger", title: "Remove photo", onclick: () => { shots.splice(i, 1); drawShots(); } }, "×"))));
+  const camera = cameraWidget((f) => {
+    if (shots.length + files.files.length >= 3) return toast("Maximum 3 photos", true);
+    shots.push(f); drawShots();
+  });
+
   const form = h("form", { class: "card", onsubmit: (e) => {
     e.preventDefault();
-    if (files.files.length < 1 || files.files.length > 3) return toast("Choose 1 to 3 photos", true);
+    const all = [...shots, ...files.files];
+    if (all.length < 1 || all.length > 3) return toast("Take or choose 1 to 3 photos", true);
     guard(submit, async () => {
       const fd = new FormData();
       fd.append("name", name.value);
       fd.append("relationship", rel.value);
       fd.append("is_self", isSelf.checked);
       fd.append("conversation_starters", JSON.stringify(starters.value.split("\n").map((s) => s.trim()).filter(Boolean)));
-      for (const f of files.files) fd.append("photos", f);
+      for (const f of all) fd.append("photos", f);
       const p = await api("/profiles", { method: "POST", body: fd });
       result.replaceChildren(h("div", { class: "status" },
         `Saved ${p.embedding_count} face embedding(s) for ${p.name}. The uploaded photos were discarded. `,
         h("a", { href: "#/people/" + p.id }, "Open profile")));
       form.reset();
+      shots = []; drawShots();
     });
   } },
     h("label", {}, "Name"), name,
     h("label", {}, "Relationship"), rel,
     h("label", {}, isSelf, " This is the patient (SELF profile)"),
     h("label", {}, "Conversation starters"), starters,
-    h("label", {}, "Face photos (1–3, clear and front-facing)"), files,
+    h("label", {}, "Face photos (1–3, clear and front-facing)"), camera, shotList,
+    h("div", { class: "muted" }, "or upload from disk:"), files,
     h("p", { class: "muted" }, "Only face embeddings are kept. The photos themselves are never stored."),
     h("div", { class: "actions" }, submit));
   view.replaceChildren(h("h2", {}, "Add person"), form, result);

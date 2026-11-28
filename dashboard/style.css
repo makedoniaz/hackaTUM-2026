@@ -40,3 +40,5 @@ form.card { max-width:560px; }
 #toast.err { background:var(--danger); }
 .empty { color:var(--muted); padding:30px 0; }
 @media (max-width:700px) { body { flex-direction:column; } .nav { width:auto; height:auto; position:static; display:flex; flex-wrap:wrap; gap:4px; align-items:center; } .nav .note,.nav .sub { display:none; } main { padding:16px; } }
+.camera video { width:100%; max-width:420px; border-radius:10px; background:#000; transform:scaleX(-1); display:block; }
+.camera { margin:6px 0; }
