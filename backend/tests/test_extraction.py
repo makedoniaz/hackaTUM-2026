@@ -75,7 +75,7 @@ def make_env(tmp_path, monkeypatch):
 
     def init(self, *a, **kw):
         original_init(self, *a, **kw)
-        self.transcript = TRANSCRIPT
+        self.window.committed = TRANSCRIPT
         self.tracker.ever_active.add("lukas")
         session.Session.sessions.append(self)
     monkeypatch.setattr(session.Session, "__init__", init)
@@ -109,7 +109,7 @@ def test_end_session_queues_pending_update_and_wipes_transcript(make_env):
     with c.websocket_connect("/ws/session") as ws:
         ws.send_json({"type": "end_session"})
         assert ws.receive_json() == {"type": "session_ended", "extraction_queued": True}
-        assert session.Session.sessions[0].transcript == ""   # wiped immediately
+        assert session.Session.sessions[0].window.text() == ""   # wiped immediately
     wait_for(lambda: c.app.state.extraction["status"] == "idle" and not c.app.state.tasks)
     conn = c.app.state.db
     rows = conn.execute("SELECT * FROM pending_updates").fetchall()
@@ -127,7 +127,7 @@ def test_disconnect_without_end_session_also_extracts(make_env):
     with c.websocket_connect("/ws/session"):
         pass
     wait_for(lambda: c.app.state.db.execute("SELECT COUNT(*) FROM pending_updates").fetchone()[0] == 1)
-    assert session.Session.sessions[0].transcript == ""
+    assert session.Session.sessions[0].window.text() == ""
 
 
 def test_ollama_down_shows_error_and_saves_nothing(make_env):
@@ -140,7 +140,7 @@ def test_ollama_down_shows_error_and_saves_nothing(make_env):
     wait_for(lambda: c.app.state.extraction["status"] == "error")
     body = c.get("/api/pending-updates").json()
     assert body["status"] == "error" and "not reachable" in body["error"] and body["updates"] == []
-    assert session.Session.sessions[0].transcript == ""
+    assert session.Session.sessions[0].window.text() == ""
 
 
 def test_short_call_is_not_extracted(make_env, monkeypatch):
@@ -151,7 +151,7 @@ def test_short_call_is_not_extracted(make_env, monkeypatch):
         ws.send_json({"type": "end_session"})
         assert ws.receive_json() == {"type": "session_ended", "extraction_queued": False}
     assert calls == [] and c.app.state.extraction["status"] == "idle"
-    assert session.Session.sessions[0].transcript == ""
+    assert session.Session.sessions[0].window.text() == ""
 
 
 # ------------------------------------------------------------ idle timeout (capture died without end_session)
@@ -173,7 +173,7 @@ def test_idle_session_is_ended_by_backend_and_extracted(make_env, monkeypatch):
             ws.receive_json()
         assert closed.value.code == 1000
     wait_for(lambda: pending_count(c) == 1 and not c.app.state.tasks)
-    assert session.Session.sessions[0].transcript == ""
+    assert session.Session.sessions[0].window.text() == ""
     assert c.app.state.db.execute("SELECT last_spoken FROM profiles WHERE id='lukas'").fetchone()[0]
 
 
@@ -251,7 +251,7 @@ def test_early_exit_no_person_and_empty_transcript_are_visible(make_env):
 
     # Case 2: empty transcript (>15s call, person recognised)
     with c.websocket_connect("/ws/session") as ws:
-        session.Session.sessions[-1].transcript = "   "
+        session.Session.sessions[-1].window.committed = "   "
         ws.send_json({"type": "end_session"})
         assert ws.receive_json() == {"type": "session_ended", "extraction_queued": False}
     body = c.get("/api/pending-updates").json()

@@ -65,12 +65,11 @@ class Session:
         self.send_lock = asyncio.Lock()
         self.latest_frame: bytes | None = None
         self.frame_ready = asyncio.Event()
-        self.window = asr.AudioWindow()
+        self.window = asr.LiveTranscript()   # RAM-only utterance transcript; wiped when the call ends
         self.audio_ready = asyncio.Event()
         self.started = time.monotonic()
         self.last_media = self.started   # last video_frame/audio_chunk, for the idle timeout
         self.ended = False
-        self.transcript = ""       # RAM-only, overlap-deduplicated; discarded when the call ends
         self.highlights = asr.HighlightTracker()
         self.mentions = asr.MentionTracker()
         self.asr_latency_ms: int | None = None
@@ -197,19 +196,11 @@ class Session:
                         for r in rows]
         return out
 
-    def _transcribe(self, pcm: np.ndarray, hotwords: str | None) -> tuple[str, int]:
-        started = time.perf_counter()
-        text = self.app.state.transcriber.transcribe(pcm, hotwords)
-        return text, int((time.perf_counter() - started) * 1000)
-
     async def audio_worker(self) -> None:
         while True:
             await self.audio_ready.wait()
             self.audio_ready.clear()
             if not self.window.ready():
-                continue
-            pcm = self.window.take()
-            if asr.is_silent(pcm):
                 continue
             facts = self._active_facts()
             active_set = set(self.tracker.active)
@@ -218,25 +209,22 @@ class Session:
                 for r in self.app.state.db.execute("SELECT id, name FROM profiles WHERE is_self = 0")
                 if r["id"] not in active_set
             ]
-            keywords = [k for fs in facts.values() for f in fs for k in f[2]]
-            keywords.extend(name for _, name in other_people)
-            try:
-                text, latency = await asyncio.to_thread(
-                    self._transcribe, pcm, " ".join(dict.fromkeys(keywords)) or None)
+            hotwords = " ".join(filter(None, [asr.hotwords_for(facts)] + [n for _, n in other_people])) or None
+            try:   # same LiveTranscript + keyword path as /ws/asr-test
+                res = await asyncio.to_thread(self.window.step, self.app.state.transcriber, hotwords)
             except Exception as e:  # ASR trouble must never end the call
                 logger.warning("ASR transcription failed: %s", type(e).__name__)
                 continue
-            self.asr_latency_ms = latency
-            if text:
-                self.last_asr_text = text
-                self.transcript = asr.dedupe_append(self.transcript, text)
-                norm = asr.normalize_text(text)
+            if res is None:    # silence: nothing transcribed
+                continue
+            if res.latency_ms is not None:
+                self.asr_latency_ms = res.latency_ms
+            if res.text:
+                self.last_asr_text = res.text
                 now_ms = int(time.monotonic() * 1000)
-                for pid, fs in facts.items():
-                    for fact_id, display, kws, photo_id in fs:
-                        hit = asr.find_keyword(norm, kws)
-                        if hit:
-                            self.highlights.trigger(pid, fact_id, display, hit, photo_id, now_ms)
+                for pid, (fact_id, display, _, photo_id), hit in asr.match_facts(res.text, facts):
+                    self.highlights.trigger(pid, fact_id, display, hit, photo_id, now_ms)
+                norm = asr.normalize_text(res.text)
                 for pid, name in other_people:
                     if asr.find_keyword(norm, [name]):
                         self.mentions.trigger(pid, now_ms)
@@ -251,7 +239,8 @@ class Session:
         self.ended = True
         people = set(self.tracker.ever_active)
         db.touch_last_spoken(self.app.state.db, people)
-        transcript, self.transcript = self.transcript, ""
+        transcript = self.window.text()
+        self.window.clear()
         duration = time.monotonic() - self.started
         if duration <= MIN_EXTRACT_SECONDS:
             logger.info("Skipping extraction: call duration %.1fs <= %ds", duration, MIN_EXTRACT_SECONDS)
@@ -326,4 +315,4 @@ class Session:
             for w in workers:
                 w.cancel()
             self.finish()          # disconnect without end_session: same post-call handling
-            self.transcript = ""   # nothing from the call is kept
+            self.window.clear()    # nothing from the call is kept

@@ -5,6 +5,7 @@ from fastapi import FastAPI, WebSocket
 from fastapi.staticfiles import StaticFiles
 
 from . import api, asr, db, extraction, photos, vision
+from .asr_test import AsrTest
 from .session import PROCESSING_MODE, Session
 from .embedder import Embedder, InsightFaceEmbedder
 
@@ -28,7 +29,9 @@ def create_app(db_path: Path | str | None = None, embedder: Embedder | None = No
     app = FastAPI(title="Cognitive Memory Engine", lifespan=lifespan)
     app.state.photos_dir = Path(photos_dir) if photos_dir else db.default_photos_dir()
     app.state.embedder = embedder or InsightFaceEmbedder()  # model loads lazily on first enrolment
-    app.state.transcriber = transcriber or asr.FasterWhisperTranscriber()  # lazy load
+    app.state.transcriber = transcriber or asr.make_transcriber()  # $CME_ASR_MODEL; lazy load
+    app.state.transcriber_factory = asr.make_transcriber   # Speech test page: other models on demand
+    app.state.asr_test_models = {}
     app.state.extraction = {"status": "idle", "error": None, "running": 0}  # in-memory only
     app.state.extractor = extractor or extraction.OllamaExtractor()
     app.state.tasks = set()  # live background extraction tasks
@@ -41,6 +44,10 @@ def create_app(db_path: Path | str | None = None, embedder: Embedder | None = No
     @app.websocket("/ws/session")
     async def ws_session(ws: WebSocket):
         await Session(app, ws).run()
+
+    @app.websocket("/ws/asr-test")
+    async def ws_asr_test(ws: WebSocket):
+        await AsrTest(app, ws).run()
 
     # Team B's dashboard; mounted last so API routes win. Skipped until dashboard/ exists (T-9).
     if DASHBOARD_DIR.is_dir():

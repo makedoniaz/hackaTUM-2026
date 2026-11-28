@@ -9,3 +9,4 @@ opencv-python-headless==5.1.0.95
 insightface==2.1
 pillow==13.0.0
 faster-whisper==1.2.1
+onnx-asr==0.12.0

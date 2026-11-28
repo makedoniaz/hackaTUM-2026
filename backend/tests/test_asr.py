@@ -49,37 +49,142 @@ def test_first_keyword_in_list_order_and_empty():
     assert hit("", "dog") is None
 
 
-# ----------------------------------------------------------- transcript & window
+# --------------------------------------------------------- endpointing & transcript
 
-def test_dedupe_append_removes_overlap():
-    t = asr.dedupe_append("", "my dog is called Max")
-    t = asr.dedupe_append(t, "is called Max and he is big")
-    assert t == "my dog is called Max and he is big"
-    assert asr.dedupe_append(t, "he is big") == t            # fully overlapped: nothing added
-    assert asr.dedupe_append(t, "") == t
-    assert asr.dedupe_append(t, "something new") == t + " something new"
+SR = asr.SAMPLE_RATE
 
 
-def test_dedupe_ignores_case_and_punctuation_at_boundary():
-    assert asr.dedupe_append("so Max,", "max, is here") == "so Max, is here"
+def speech(seconds, amp=3000, seed=0):
+    return (np.random.default_rng(seed).normal(size=int(SR * seconds)) * amp).astype(np.int16)
 
 
-def test_audio_window_slides_and_signals_ready():
-    w = asr.AudioWindow()
-    chunk = np.ones(4000, dtype=np.int16)
-    for _ in range(3):
-        w.append(chunk)
-    assert not w.ready()
-    w.append(chunk)                      # 1 s of new audio
-    assert w.ready()
-    for _ in range(10):
-        w.append(chunk)
-    assert len(w.take()) == 3 * 16000 and not w.ready()
+def silence(seconds):
+    return np.zeros(int(SR * seconds), dtype=np.int16)
+
+
+class ScriptedTranscriber:
+    """Returns one canned text per call and records the audio length it was given."""
+    model_name, device = "scripted", "cpu"
+
+    def __init__(self, *texts):
+        self.texts = list(texts)
+        self.lengths = []
+
+    def transcribe(self, pcm, hotwords):
+        self.lengths.append(len(pcm))
+        return self.texts.pop(0) if self.texts else ""
 
 
 def test_silence_gate():
-    assert asr.is_silent(np.zeros(16000, dtype=np.int16))
-    assert not asr.is_silent((np.random.default_rng(0).normal(size=16000) * 3000).astype(np.int16))
+    assert asr.plan_step(silence(1.0)).kind == "silence"
+    assert asr.plan_step((np.ones(16000) * (asr.MIN_RMS - 1)).astype(np.int16)).kind == "silence"
+    assert asr.plan_step(speech(1)).kind == "partial"
+
+
+def test_plan_partial_while_speaking_then_final_after_pause():
+    assert asr.plan_step(silence(1.0)).kind == "silence"
+    p = asr.plan_step(np.concatenate([silence(0.2), speech(1.5)]))
+    assert p.kind == "partial" and p.end == int(1.7 * SR)
+    buf = np.concatenate([speech(1.5), silence(asr.END_SILENCE_SECONDS + 0.1)])
+    p = asr.plan_step(buf)
+    assert p.kind == "final"
+    assert int(1.5 * SR) <= p.end <= int(1.5 * SR) + int(asr.LEAD_IN_SECONDS * SR) + 480
+    assert p.cut == len(buf) - int(asr.LEAD_IN_SECONDS * SR)   # keep a lead-in for the next utterance
+
+
+def test_plan_force_cuts_run_on_speech_at_quietest_point():
+    quiet_at = asr.MAX_UTTERANCE_SECONDS - 2.0
+    buf = speech(asr.MAX_UTTERANCE_SECONDS + 0.2)
+    buf[int(quiet_at * SR): int((quiet_at + 0.06) * SR)] //= 100       # a short dip between words
+    p = asr.plan_step(buf)
+    assert p.kind == "final" and p.end == p.cut
+    assert abs(p.cut / SR - (quiet_at + 0.03)) < 0.05
+
+
+def test_live_transcript_partial_final_and_no_duplicates():
+    tr = ScriptedTranscriber("my dog", "my dog is called Max", "and he is big")
+    live = asr.LiveTranscript()
+    live.append(speech(1.0))
+    assert live.ready()
+    r = live.step(tr, None)
+    assert (r.text, r.final) == ("my dog", False) and live.text() == "my dog" and not live.ready()
+    live.append(speech(1.0, seed=1))
+    r = live.step(tr, None)                              # whole open utterance re-transcribed
+    assert r.text == "my dog is called Max" and tr.lengths == [SR, 2 * SR]
+    live.append(silence(1.0))
+    r = live.step(tr, None)                              # pause: final, reuses the last partial
+    assert r.final and r.latency_ms is None and len(tr.lengths) == 2
+    assert live.committed == "my dog is called Max" and live.partial == ""
+    assert live.step(tr, None) is None                   # only silence left: nothing transcribed
+    live.append(speech(1.0, seed=2))
+    live.step(tr, None)
+    assert live.text() == "my dog is called Max and he is big"
+    live.clear()
+    assert live.text() == "" and not live.ready()
+
+
+def test_clear_during_a_running_step_discards_its_result():
+    live = asr.LiveTranscript()
+
+    class ClearsMidway(ScriptedTranscriber):
+        def transcribe(self, pcm, hotwords):
+            live.clear()                 # e.g. the call ended while ASR was running
+            return "leaked words"
+
+    live.append(speech(1.0))
+    assert live.step(ClearsMidway(), None) is None and live.text() == ""
+
+
+def test_live_transcript_final_retranscribes_when_new_speech_arrived():
+    tr = ScriptedTranscriber("hello", "hello there friend")
+    live = asr.LiveTranscript()
+    live.append(speech(1.0))
+    live.step(tr, None)
+    live.append(np.concatenate([speech(0.5, seed=3), silence(0.8)]))   # more speech, then a pause
+    r = live.step(tr, None)
+    assert r.final and r.text == "hello there friend" and live.committed == "hello there friend"
+
+
+def test_live_transcript_passes_hotwords():
+    tr = FakeTranscriber()
+    live = asr.LiveTranscript()
+    live.append(speech(1.0))
+    live.step(tr, "max dog")
+    assert tr.calls == [(SR, "max dog")]
+
+
+# ------------------------------------------------------------ model selection
+
+def test_make_transcriber_uses_env_var(monkeypatch):
+    monkeypatch.delenv(asr.ENV_MODEL, raising=False)
+    monkeypatch.delenv(asr.ENV_DEVICE, raising=False)
+    t = asr.make_transcriber()
+    assert t.model_name == asr.DEFAULT_MODEL and t.device == "unloaded"   # lazy: nothing loaded yet
+    monkeypatch.setenv(asr.ENV_MODEL, "small.en")
+    monkeypatch.setenv(asr.ENV_DEVICE, "cpu")
+    t = asr.make_transcriber()
+    assert isinstance(t, asr.FasterWhisperTranscriber)
+    assert (t.model_name, t.requested_device) == ("small.en", "cpu")
+    monkeypatch.setenv(asr.ENV_MODEL, "parakeet-tdt-0.6b-v2")
+    assert isinstance(asr.make_transcriber(), asr.ParakeetTranscriber)
+    assert asr.make_transcriber("base.en").model_name == "base.en"      # explicit name wins
+    monkeypatch.setenv(asr.ENV_DEVICE, "tpu")
+    with pytest.raises(ValueError):
+        asr.make_transcriber()
+
+
+def test_app_default_transcriber_comes_from_env(monkeypatch, tmp_path):
+    monkeypatch.setenv(asr.ENV_MODEL, "distil-large-v3")
+    app = create_app(":memory:", photos_dir=tmp_path / "p")
+    assert app.state.transcriber.model_name == "distil-large-v3"
+
+
+def test_snap_hotwords():
+    assert asr.snap_hotwords("I saw Lucas and Munick", "lukas munich max") == "I saw Lukas and Munich"
+    assert asr.snap_hotwords("a dot and a mix", "dog max") == "a dot and a mix"      # short words untouched
+    assert asr.snap_hotwords("Lucas", None) == "Lucas"
+    assert asr.snap_hotwords("Bucas", "lukas") == "Bucas"                              # first letter differs
+    assert asr.snap_hotwords("the lukas toy", "lukas") == "the lukas toy"
 
 
 # ----------------------------------------------------------- highlight tracker
@@ -111,6 +216,8 @@ def test_highlights_retain_only_active():
 # ------------------------------------------------------------ websocket pipeline
 
 class FakeTranscriber:
+    model_name, device = "fake", "cpu"
+
     def __init__(self):
         self.text = ""
         self.calls = []
@@ -259,3 +366,74 @@ def test_ws_mention_other_person_shows_photos(env):
     assert m["name"] == "Laura"
     assert m["relationship"] == "Girlfriend"
     assert m["photo_urls"] == ["http://localhost:8000/api/photos/lp1"]
+
+
+# ------------------------------------------------------------------ /ws/asr-test
+
+def db_counts(conn):
+    tables = [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")]
+    return {t: conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in tables}
+
+
+def test_asr_test_streams_transcript_latency_model_and_keyword_hits(env, caplog):
+    c, _, tr = env
+    tr.text = "Did you walk Max today?"
+    before = db_counts(c.app.state.db)
+    with c.websocket_connect("/ws/asr-test") as ws:
+        st = ws.receive_json()
+        assert st["type"] == "asr_status" and st["model"] == "fake" and st["device"] == "cpu"
+        assert st["loading"] is False and st["error"] is None
+        assert st["keywords"] == ["dog", "max", "munich"] and st["available_models"][0] == "fake"
+        ws.send_json(audio_msg())
+        r = ws.receive_json()
+    assert r["type"] == "asr_result" and r["text"] == "Did you walk Max today?" and r["transcript"] == r["text"]
+    assert r["final"] is False and isinstance(r["latency_ms"], int) and r["audio_ms"] == 1000
+    assert (r["model"], r["device"]) == ("fake", "cpu")
+    assert r["keyword_hits"] == [{"keyword": "max", "fact_id": "f1", "display_text": "Max is Lukas Golden Retriever",
+                                  "profile_id": "lukas", "profile_name": "Lukas"}]
+    assert tr.calls[0][1] == "max dog munich"            # hotwords: all enrolled keywords
+    assert db_counts(c.app.state.db) == before           # nothing written to the DB ...
+    assert "walk Max" not in caplog.text                 # ... and nothing logged
+
+
+def test_asr_test_silence_reset_and_bad_messages(env):
+    c, _, tr = env
+    tr.text = "max"
+    with c.websocket_connect("/ws/asr-test") as ws:
+        ws.receive_json()
+        ws.send_json(audio_msg(amp=0))                   # silence: nothing transcribed, no result
+        ws.send_json({"type": "reset"})
+        assert ws.receive_json()["type"] == "asr_status"
+        ws.send_json({"type": "video_frame", "timestamp_ms": 1, "data_b64": ""})
+        assert ws.receive_json()["code"] == "invalid_payload"
+        ws.send_json({"type": "set_model", "model": "no-such-model"})
+        assert "Unknown model" in ws.receive_json()["message"]
+        ws.send_text("not json")
+        assert ws.receive_json()["type"] == "error"
+    assert tr.calls == []
+
+
+class NamedFake(FakeTranscriber):
+    def __init__(self, name):
+        super().__init__()
+        self.model_name, self.device, self.loaded = name, "unloaded", False
+
+    def load(self):
+        self.loaded, self.device = True, "cuda"
+
+
+def test_asr_test_switches_model_without_touching_live_session(env):
+    c, _, tr = env
+    made = []
+    c.app.state.transcriber_factory = lambda name: made.append(NamedFake(name)) or made[-1]
+    with c.websocket_connect("/ws/asr-test") as ws:
+        ws.receive_json()
+        ws.send_json({"type": "set_model", "model": "small.en"})
+        assert ws.receive_json()["loading"] is True
+        st = ws.receive_json()
+        assert (st["model"], st["device"], st["loading"]) == ("small.en", "cuda", False)
+        made[0].text = "hello max"
+        ws.send_json(audio_msg())
+        r = ws.receive_json()
+    assert r["model"] == "small.en" and r["text"] == "hello max" and made[0].loaded
+    assert tr.calls == [] and c.app.state.transcriber is tr      # the live default is unchanged
