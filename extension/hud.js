@@ -1021,10 +1021,47 @@
     }
   }
 
+  // Some call apps keep the tab open after the call ("You left the meeting" in Meet), so capture never stops.
+  // While a session is live, poll the page's visible text for a post-call screen and tell the side panel once.
+  // Phrased with "you"/"Sie" on purpose: "Lukas left the meeting" toasts must not match.
+  const CALL_ENDED_PHRASES = [
+    "you left the meeting",
+    "you've left the meeting",
+    "you have left the meeting",
+    "you were removed from the meeting",
+    "you've been removed from the meeting",
+    "the meeting has ended",
+    "this meeting has been ended by host",
+    "sie haben die besprechung verlassen",
+    "sie haben das meeting verlassen",
+    "sie haben den anruf verlassen",
+    "die besprechung wurde beendet",
+  ];
+  const CALL_END_POLL_MS = 2000;
+  let callEndTimer = null;
+
+  function checkCallEnded() {
+    const text = (document.body?.innerText || "").toLowerCase();
+    if (CALL_ENDED_PHRASES.some((phrase) => text.includes(phrase))) {
+      stopCallEndWatch();
+      chrome.runtime.sendMessage({ type: "HUD_CALL_LEFT" }).catch(() => {});
+    }
+  }
+
+  function startCallEndWatch() {
+    if (!callEndTimer) callEndTimer = setInterval(checkCallEnded, CALL_END_POLL_MS);
+  }
+
+  function stopCallEndWatch() {
+    clearInterval(callEndTimer);
+    callEndTimer = null;
+  }
+
   chrome.runtime.onMessage.addListener((message) => {
     if (!message?.type) return;
 
     if (message.type === "HUD_SHOW") {
+      startCallEndWatch();
       seenProfileIds.clear();
       root.classList.add("visible");
       updateTelemetry(null, message.wsState || "Connecting...");
@@ -1045,6 +1082,7 @@
       root.classList.add("visible");
       asrDebugPill.classList.toggle("open", Boolean(message.enabled));
     } else if (message.type === "HUD_HIDE") {
+      stopCallEndWatch();
       seenProfileIds.clear();
       root.classList.remove("visible");
       renderPeople([]);

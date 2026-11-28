@@ -33,6 +33,8 @@ let ws = null;
 let frameCount = 0;
 let audioCount = 0;
 let lastStreamId = null;
+let sessionLive = false; // true from a successful start until the session ends; end_session goes out at most once
+let sessionUrl = null; // origin + path of the call tab when capture started (to detect leaving the meeting)
 const avatarCache = new Map();
 
 async function resolveAvatarDataUrl(url) {
@@ -96,18 +98,27 @@ function connectWebSocket() {
 
   wsStatusEl.textContent = "Connecting...";
   reconnectBtn.hidden = true;
-  ws = new WebSocket(WS_URL);
+  const socket = new WebSocket(WS_URL);
+  ws = socket;
+  // Events from a dropped socket, or arriving after the session ended, must not touch the UI
+  // (a late "close" or context_update would re-show the hidden HUD).
+  const isCurrent = () => socket === ws && sessionLive;
 
-  ws.addEventListener("open", () => {
+  socket.addEventListener("open", () => {
+    if (!isCurrent()) return;
     wsStatusEl.textContent = "Connected";
     reconnectBtn.hidden = true;
     sendToHud({ type: "HUD_SHOW", wsState: "Connected" });
   });
 
-  ws.addEventListener("message", async (event) => {
+  socket.addEventListener("message", async (event) => {
+    if (!isCurrent()) return;
     try {
       const msg = JSON.parse(event.data);
-      if (msg.type === "context_update") {
+      if (msg.type === "session_ended") {
+        // Backend ended the call on its own (idle timeout) or acked our end_session.
+        endSession("backend", { notifyBackend: false });
+      } else if (msg.type === "context_update") {
         if (msg.telemetry) {
           if (msg.telemetry.processing_mode) telemModeEl.textContent = msg.telemetry.processing_mode;
           telemVisionEl.textContent =
@@ -123,6 +134,7 @@ function connectWebSocket() {
           telemFacesEl.textContent = `${faces} / ${self}`;
         }
         await hydrateAvatars(msg);
+        if (!isCurrent()) return;
         sendToHud({ type: "HUD_UPDATE", payload: msg, wsState: "Connected" });
       } else if (msg.type === "error") {
         console.warn("Backend WS error:", msg);
@@ -132,13 +144,15 @@ function connectWebSocket() {
     }
   });
 
-  ws.addEventListener("close", () => {
+  socket.addEventListener("close", () => {
+    if (!isCurrent()) return;
     wsStatusEl.textContent = "Disconnected";
     sendToHud({ type: "HUD_UPDATE", payload: null, wsState: "Disconnected" });
     if (mediaStream) reconnectBtn.hidden = false;
   });
 
-  ws.addEventListener("error", () => {
+  socket.addEventListener("error", () => {
+    if (!isCurrent()) return;
     wsStatusEl.textContent = "Unavailable (localhost:8000)";
     sendToHud({ type: "HUD_UPDATE", payload: null, wsState: "Unavailable" });
     if (mediaStream) reconnectBtn.hidden = false;
@@ -181,7 +195,7 @@ function captureAndSendFrame() {
 async function startCapture(streamId, tabId = null) {
   if (!streamId || streamId === lastStreamId) return;
   lastStreamId = streamId;
-  await stopCapture(false);
+  await stopCapture();
   activeTabId = tabId ?? activeTabId;
   setError("");
   frameCount = 0;
@@ -232,6 +246,11 @@ async function startCapture(streamId, tabId = null) {
       console.warn("AudioWorklet unavailable:", workletErr);
     }
 
+    // Chrome stops the capture (e.g. "Stop sharing", tab crash): end the session.
+    mediaStream.getTracks().forEach((track) => {
+      track.addEventListener("ended", () => endSession("track-ended"));
+    });
+
     videoEl.srcObject = mediaStream;
     try {
       await videoEl.play();
@@ -241,25 +260,52 @@ async function startCapture(streamId, tabId = null) {
 
     connectWebSocket();
     frameTimer = setInterval(captureAndSendFrame, FRAME_INTERVAL_MS);
+    sessionLive = true;
+    sessionUrl = null;
+    if (activeTabId) {
+      chrome.tabs
+        .get(activeTabId)
+        .then((tab) => {
+          if (sessionLive) sessionUrl = callLocation(tab.url);
+        })
+        .catch(() => {});
+    }
 
     captureBadge.textContent = "Capturing";
     captureBadge.className = "badge badge-live";
     endBtn.disabled = false;
   } catch (err) {
     setError(err?.message || "Failed to start tab capture.");
-    await stopCapture(false);
+    await stopCapture();
   }
 }
 
-async function stopCapture(sendEndSession = true) {
+// Origin + path without trailing slash; query/hash changes inside a call app are ignored.
+function callLocation(url) {
+  try {
+    const u = new URL(url);
+    return u.origin + u.pathname.replace(/\/+$/, "");
+  } catch {
+    return null;
+  }
+}
+
+// The single way a live session ends (End button, HUD, tab closed/navigated, call left, track ended, backend).
+async function endSession(reason, { notifyBackend = true } = {}) {
+  if (!sessionLive) return;
+  sessionLive = false; // flipped synchronously so racing triggers can't send end_session twice
+  console.info("Ending session:", reason);
+  if (notifyBackend) sendJson({ type: "end_session" });
+  sendToHud({ type: "HUD_HIDE" });
+  await stopCapture();
+}
+
+async function stopCapture() {
+  sessionLive = false;
+  sessionUrl = null;
   if (frameTimer) {
     clearInterval(frameTimer);
     frameTimer = null;
-  }
-
-  if (sendEndSession) {
-    sendJson({ type: "end_session" });
-    sendToHud({ type: "HUD_HIDE" });
   }
 
   if (workletNode) {
@@ -293,7 +339,7 @@ async function stopCapture(sendEndSession = true) {
 }
 
 endBtn.addEventListener("click", () => {
-  stopCapture(true);
+  endSession("end-button");
 });
 
 reconnectBtn.addEventListener("click", () => {
@@ -390,12 +436,28 @@ previewBtn.addEventListener("click", async () => {
   });
 });
 
-chrome.runtime.onMessage.addListener((message) => {
+chrome.runtime.onMessage.addListener((message, sender) => {
   if (message?.type === "START_CAPTURE" && message.streamId) {
     startCapture(message.streamId, message.tabId);
   } else if (message?.type === "HUD_END_CALL") {
-    stopCapture(true);
+    endSession("hud-end-button");
+  } else if (message?.type === "HUD_CALL_LEFT" && sender?.tab?.id === activeTabId) {
+    endSession("call-left-screen");
   }
+});
+
+// Call tab closed: capture dies with it.
+chrome.tabs.onRemoved.addListener((tabId) => {
+  if (tabId !== activeTabId) return;
+  endSession("tab-closed");
+  activeTabId = null;
+});
+
+// Tab capture survives navigation, so leaving the meeting URL has to be detected here.
+chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+  if (tabId !== activeTabId || !sessionLive || !sessionUrl || !changeInfo.url) return;
+  const now = callLocation(changeInfo.url);
+  if (now !== sessionUrl) endSession("tab-navigated");
 });
 
 (async function init() {
