@@ -43,6 +43,7 @@ Machine-readable JSON Schema for all WebSocket messages: [`ws_messages.schema.js
 
 1. **`context_update`** (emitted on state change or periodic telemetry tick)
    - `active_people`: capped at 2–3 entries.
+   - `face_box`: optional, nullable `{ "x", "y", "w", "h" }` normalized `0.0–1.0` relative to the captured video frame; HUD anchors the person card beside the face when present.
    - `last_spoken_human` is `null` when the profile's `last_spoken` is null (HUD omits the line).
    - `highlighted_facts`: capped at 2 entries per person; `expires_in_ms` counts down from `15000`. `photo_url` is optional and nullable (`null`/absent = no photo); when set, the HUD fact card shows that image.
    ```json
@@ -56,6 +57,7 @@ Machine-readable JSON Schema for all WebSocket messages: [`ws_messages.schema.js
          "initials": "LK",
          "last_spoken_human": "3 days ago",
          "conversation_starters": ["Ask about his new apartment in Berlin"],
+         "face_box": { "x": 0.38, "y": 0.22, "w": 0.24, "h": 0.34 },
          "highlighted_facts": [
            {
              "fact_id": "a7c9e2d4-1b3f-4a68-b5d0-2e9f7c4a1d85",

@@ -86,7 +86,7 @@
       pointer-events: none;
     }
 
-    /* Top-left identity pills */
+    /* Top-left fallback identity pills */
     .people-stack {
       position: fixed;
       top: 24px;
@@ -95,6 +95,30 @@
       flex-direction: column;
       gap: 12px;
       max-width: min(440px, 42vw);
+    }
+
+    /* Face-anchored floating group (moves smoothly with head) */
+    .face-anchor {
+      position: fixed;
+      top: 0;
+      left: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 10px;
+      max-width: min(380px, 40vw);
+      pointer-events: none;
+      will-change: transform;
+    }
+
+    .face-anchor .fact-card {
+      text-align: left;
+      padding: 16px 24px;
+      border-radius: 22px;
+    }
+
+    .face-anchor .fact-text {
+      font-size: 19px;
     }
 
     .person-pill {
@@ -448,35 +472,158 @@
   shadow.append(style, root);
 
   const factExpiryTimers = new Map();
+  const activePeopleMap = new Map(); // profile_id -> { el, nameEl, subEl, initialsEl, factsEl, anchored, curX, curY, targetX, targetY, rafId, factIdsKey }
+
+  function computeAnchorTarget(box, el) {
+    const vw = window.innerWidth || 1280;
+    const vh = window.innerHeight || 720;
+    const rect = el.getBoundingClientRect();
+    const cardW = rect.width || 300;
+    const cardH = rect.height || 100;
+    const fx = box.x * vw;
+    const fy = box.y * vh;
+    const fw = box.w * vw;
+    const fh = box.h * vh;
+    const gap = 18;
+    const margin = 16;
+
+    // Prefer right of face; flip to left if it would clip off-screen.
+    let tx = fx + fw + gap;
+    if (tx + cardW > vw - margin) {
+      tx = fx - cardW - gap;
+    }
+    tx = Math.max(margin, Math.min(vw - cardW - margin, tx));
+    let ty = fy + fh * 0.15;
+    ty = Math.max(margin, Math.min(vh - cardH - margin, ty));
+    return { tx, ty };
+  }
+
+  function stepAnchorFollow(entry) {
+    if (reducedMotion.matches) {
+      entry.curX = entry.targetX;
+      entry.curY = entry.targetY;
+      entry.el.style.transform = `translate3d(${entry.curX.toFixed(1)}px, ${entry.curY.toFixed(1)}px, 0)`;
+      entry.rafId = null;
+      return;
+    }
+    const dx = entry.targetX - entry.curX;
+    const dy = entry.targetY - entry.curY;
+    if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) {
+      entry.curX = entry.targetX;
+      entry.curY = entry.targetY;
+      entry.el.style.transform = `translate3d(${entry.curX.toFixed(1)}px, ${entry.curY.toFixed(1)}px, 0)`;
+      entry.rafId = null;
+      return;
+    }
+    entry.curX += dx * 0.22;
+    entry.curY += dy * 0.22;
+    entry.el.style.transform = `translate3d(${entry.curX.toFixed(1)}px, ${entry.curY.toFixed(1)}px, 0)`;
+    entry.rafId = requestAnimationFrame(() => stepAnchorFollow(entry));
+  }
+
+  function createPersonEntry(person) {
+    const wrap = document.createElement("div");
+    wrap.className = person.face_box ? "face-anchor" : "person-entry";
+
+    const pill = document.createElement("div");
+    pill.className = "person-pill glass glass-sheen";
+
+    const initials = document.createElement("div");
+    initials.className = "initials";
+
+    const meta = document.createElement("div");
+    meta.className = "person-meta";
+
+    const name = document.createElement("div");
+    name.className = "person-name";
+
+    const sub = document.createElement("div");
+    sub.className = "person-sub";
+
+    const factsEl = document.createElement("div");
+    factsEl.style.display = "flex";
+    factsEl.style.flexDirection = "column";
+    factsEl.style.gap = "10px";
+
+    meta.append(name, sub);
+    pill.append(initials, meta);
+    wrap.append(pill, factsEl);
+
+    return {
+      el: wrap,
+      nameEl: name,
+      subEl: sub,
+      initialsEl: initials,
+      factsEl,
+      anchored: Boolean(person.face_box),
+      curX: null,
+      curY: null,
+      targetX: 0,
+      targetY: 0,
+      rafId: null,
+      factIdsKey: "",
+    };
+  }
 
   function renderPeople(people) {
-    peopleStack.replaceChildren();
-    for (const person of (people || []).slice(0, 3)) {
-      const pill = document.createElement("div");
-      pill.className = "person-pill glass glass-sheen";
+    const list = (people || []).slice(0, 3);
+    const keepIds = new Set(list.map((p) => p.profile_id));
 
-      const initials = document.createElement("div");
-      initials.className = "initials";
-      initials.textContent = person.initials || (person.name || "?").slice(0, 2).toUpperCase();
+    for (const [pid, entry] of activePeopleMap.entries()) {
+      if (!keepIds.has(pid)) {
+        if (entry.rafId) cancelAnimationFrame(entry.rafId);
+        entry.el.remove();
+        activePeopleMap.delete(pid);
+      }
+    }
 
-      const meta = document.createElement("div");
-      meta.className = "person-meta";
+    for (const person of list) {
+      let entry = activePeopleMap.get(person.profile_id);
+      const wantsAnchor = Boolean(person.face_box);
+      if (!entry) {
+        entry = createPersonEntry(person);
+        activePeopleMap.set(person.profile_id, entry);
+        if (wantsAnchor) {
+          root.appendChild(entry.el);
+        } else {
+          peopleStack.appendChild(entry.el);
+        }
+      } else if (entry.anchored !== wantsAnchor) {
+        entry.anchored = wantsAnchor;
+        entry.el.className = wantsAnchor ? "face-anchor" : "person-entry";
+        if (wantsAnchor) {
+          root.appendChild(entry.el);
+        } else {
+          if (entry.rafId) cancelAnimationFrame(entry.rafId);
+          entry.rafId = null;
+          entry.curX = null;
+          entry.curY = null;
+          entry.el.style.transform = "";
+          peopleStack.appendChild(entry.el);
+        }
+      }
 
-      const name = document.createElement("div");
-      name.className = "person-name";
-      name.textContent = person.name || "";
-
-      const sub = document.createElement("div");
-      sub.className = "person-sub";
+      entry.initialsEl.textContent =
+        person.initials || (person.name || "?").slice(0, 2).toUpperCase();
+      entry.nameEl.textContent = person.name || "";
       const parts = [person.relationship];
       if (person.last_spoken_human) {
         parts.push(`Spoken ${person.last_spoken_human}`);
       }
-      sub.textContent = parts.filter(Boolean).join(" · ");
+      entry.subEl.textContent = parts.filter(Boolean).join(" · ");
 
-      meta.append(name, sub);
-      pill.append(initials, meta);
-      peopleStack.appendChild(pill);
+      if (wantsAnchor && person.face_box) {
+        const { tx, ty } = computeAnchorTarget(person.face_box, entry.el);
+        entry.targetX = tx;
+        entry.targetY = ty;
+        if (entry.curX === null) {
+          entry.curX = tx;
+          entry.curY = ty;
+          entry.el.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0)`;
+        } else if (!entry.rafId) {
+          entry.rafId = requestAnimationFrame(() => stepAnchorFollow(entry));
+        }
+      }
     }
   }
 
@@ -644,37 +791,71 @@
   }
 
   function renderFacts(people) {
-    for (const timer of factExpiryTimers.values()) clearTimeout(timer);
-    factExpiryTimers.clear();
-    factsStack.replaceChildren();
+    const list = (people || []).slice(0, 3);
+    const unanchoredFacts = [];
 
-    for (const person of (people || []).slice(0, 3)) {
-      for (const fact of (person.highlighted_facts || []).slice(0, 2)) {
-        const card = document.createElement("div");
-        card.className = "fact-card glass glass-sheen";
-
-        const dot = document.createElement("span");
-        dot.className = "fact-dot";
-
-        const text = document.createElement("div");
-        text.className = "fact-text";
-        text.textContent = fact.display_text || "";
-
-        card.append(dot, text);
-        factsStack.appendChild(card);
-
-        const controller = attachInteractiveSpring(card, () => {
-          const t = factExpiryTimers.get(fact.fact_id);
-          if (t) clearTimeout(t);
-          factExpiryTimers.delete(fact.fact_id);
-        });
-
-        if (typeof fact.expires_in_ms === "number" && fact.expires_in_ms > 0) {
-          const timer = setTimeout(() => controller.dismiss(), fact.expires_in_ms);
-          factExpiryTimers.set(fact.fact_id, timer);
+    for (const person of list) {
+      const facts = (person.highlighted_facts || []).slice(0, 2);
+      const entry = activePeopleMap.get(person.profile_id);
+      if (entry && entry.anchored) {
+        const key = facts.map((f) => f.fact_id).join(",");
+        if (entry.factIdsKey !== key) {
+          entry.factIdsKey = key;
+          entry.factsEl.replaceChildren();
+          for (const fact of facts) {
+            const card = buildFactCard(fact);
+            entry.factsEl.appendChild(card);
+          }
+          if (person.face_box) {
+            const { tx, ty } = computeAnchorTarget(person.face_box, entry.el);
+            entry.targetX = tx;
+            entry.targetY = ty;
+            if (!entry.rafId) entry.rafId = requestAnimationFrame(() => stepAnchorFollow(entry));
+          }
         }
+      } else {
+        for (const fact of facts) unanchoredFacts.push(fact);
       }
     }
+
+    const fallbackKey = unanchoredFacts.map((f) => f.fact_id).join(",");
+    if (factsStack.dataset.factIdsKey !== fallbackKey) {
+      factsStack.dataset.factIdsKey = fallbackKey;
+      for (const timer of factExpiryTimers.values()) clearTimeout(timer);
+      factExpiryTimers.clear();
+      factsStack.replaceChildren();
+      for (const fact of unanchoredFacts) {
+        factsStack.appendChild(buildFactCard(fact));
+      }
+    }
+  }
+
+  function buildFactCard(fact) {
+    const card = document.createElement("div");
+    card.className = "fact-card glass glass-sheen";
+
+    const dot = document.createElement("span");
+    dot.className = "fact-dot";
+
+    const text = document.createElement("div");
+    text.className = "fact-text";
+    text.textContent = fact.display_text || "";
+
+    card.append(dot, text);
+
+    const controller = attachInteractiveSpring(card, () => {
+      const t = factExpiryTimers.get(fact.fact_id);
+      if (t) clearTimeout(t);
+      factExpiryTimers.delete(fact.fact_id);
+    });
+
+    if (typeof fact.expires_in_ms === "number" && fact.expires_in_ms > 0) {
+      const existing = factExpiryTimers.get(fact.fact_id);
+      if (existing) clearTimeout(existing);
+      const timer = setTimeout(() => controller.dismiss(), fact.expires_in_ms);
+      factExpiryTimers.set(fact.fact_id, timer);
+    }
+    return card;
   }
 
   function updateTelemetry(telemetry, wsState) {

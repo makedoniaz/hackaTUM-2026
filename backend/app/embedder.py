@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import threading
+from dataclasses import dataclass
 from typing import Protocol
 
 import numpy as np
@@ -12,6 +13,12 @@ PROVIDER_PREFERENCE = (
     "CoreMLExecutionProvider",
     "CPUExecutionProvider",
 )
+
+
+@dataclass(frozen=True)
+class DetectedFace:
+    embedding: np.ndarray
+    face_box: dict[str, float]
 
 
 class NoFaceError(ValueError):
@@ -72,19 +79,37 @@ class InsightFaceEmbedder:
         face = max(faces, key=lambda f: (f.bbox[2] - f.bbox[0]) * (f.bbox[3] - f.bbox[1]))
         return normalize(face.embedding)
 
-    def detect_embeddings(self, image_bytes: bytes) -> list[np.ndarray]:
+    def detect_faces(self, image_bytes: bytes) -> list[DetectedFace]:
         import cv2
 
         img = cv2.imdecode(np.frombuffer(image_bytes, np.uint8), cv2.IMREAD_COLOR)
         if img is None:
             return []   # undecodable frame: skip without loading the model
-        out = []
+        h, w = img.shape[:2]
+        out: list[DetectedFace] = []
         for f in self._load().get(img):
             try:
-                out.append(normalize(f.embedding))
+                emb = normalize(f.embedding)
             except NoFaceError:
                 continue
+            x1, y1, x2, y2 = (float(c) for c in f.bbox[:4])
+            nx1 = max(0.0, min(1.0, x1 / max(1, w)))
+            ny1 = max(0.0, min(1.0, y1 / max(1, h)))
+            nx2 = max(nx1, min(1.0, x2 / max(1, w)))
+            ny2 = max(ny1, min(1.0, y2 / max(1, h)))
+            out.append(DetectedFace(
+                embedding=emb,
+                face_box={
+                    "x": round(nx1, 4),
+                    "y": round(ny1, 4),
+                    "w": round(nx2 - nx1, 4),
+                    "h": round(ny2 - ny1, 4),
+                },
+            ))
         return out
+
+    def detect_embeddings(self, image_bytes: bytes) -> list[np.ndarray]:
+        return [f.embedding for f in self.detect_faces(image_bytes)]
 
 
 def pack_embeddings(vectors: list[np.ndarray]) -> bytes:

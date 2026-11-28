@@ -30,6 +30,7 @@ let frameTimer = null;
 let ws = null;
 let frameCount = 0;
 let audioCount = 0;
+let previewUntil = 0;
 
 function sendToHud(message) {
   if (!activeTabId) return;
@@ -89,7 +90,9 @@ function connectWebSocket() {
           const self = msg.telemetry.self_filtered ? "Yes" : "No";
           telemFacesEl.textContent = `${faces} / ${self}`;
         }
-        sendToHud({ type: "HUD_UPDATE", payload: msg, wsState: "Connected" });
+        if (Date.now() >= previewUntil) {
+          sendToHud({ type: "HUD_UPDATE", payload: msg, wsState: "Connected" });
+        }
       } else if (msg.type === "error") {
         console.warn("Backend WS error:", msg);
       }
@@ -267,6 +270,7 @@ previewBtn.addEventListener("click", async () => {
     .executeScript({ target: { tabId: targetTabId }, files: ["hud.js"] })
     .catch(() => {});
 
+  previewUntil = Date.now() + 5000;
   sendToHud({
     type: "HUD_UPDATE",
     wsState: "Mockup Preview",
@@ -280,6 +284,7 @@ previewBtn.addEventListener("click", async () => {
           initials: "TM",
           last_spoken_human: "3 days ago",
           conversation_starters: [],
+          face_box: { x: 0.38, y: 0.24, w: 0.22, h: 0.34 },
           highlighted_facts: [
             {
               fact_id: "mockup-fact-1",

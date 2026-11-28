@@ -51,6 +51,17 @@
         "expires_in_ms": { "type": "integer", "minimum": 0, "maximum": 15000 }
       }
     },
+    "face_box": {
+      "type": "object",
+      "required": ["x", "y", "w", "h"],
+      "additionalProperties": false,
+      "properties": {
+        "x": { "type": "number", "minimum": 0, "maximum": 1 },
+        "y": { "type": "number", "minimum": 0, "maximum": 1 },
+        "w": { "type": "number", "minimum": 0, "maximum": 1 },
+        "h": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
     "active_person": {
       "type": "object",
       "required": ["profile_id", "name", "relationship", "initials", "last_spoken_human", "conversation_starters", "highlighted_facts"],
@@ -62,7 +73,8 @@
         "initials": { "type": "string" },
         "last_spoken_human": { "type": ["string", "null"] },
         "conversation_starters": { "type": "array", "items": { "type": "string" } },
-        "highlighted_facts": { "type": "array", "maxItems": 2, "items": { "$ref": "#/$defs/highlighted_fact" } }
+        "highlighted_facts": { "type": "array", "maxItems": 2, "items": { "$ref": "#/$defs/highlighted_fact" } },
+        "face_box": { "oneOf": [{ "$ref": "#/$defs/face_box" }, { "type": "null" }] }
       }
     },
     "context_update": {

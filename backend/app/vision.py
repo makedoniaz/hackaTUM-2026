@@ -85,12 +85,16 @@ class FrameResult:
     faces_detected: int
     matched_ids: set[str]   # non-SELF profiles recognised in this frame
     self_filtered: bool     # a SELF match was silently dropped in this frame
+    face_boxes: dict[str, dict[str, float]] = field(default_factory=dict)
 
 
-def analyse_frame(face_embeddings: list[np.ndarray], index: EmbeddingIndex) -> FrameResult:
+def analyse_frame(face_embeddings: list, index: EmbeddingIndex) -> FrameResult:
     matched: set[str] = set()
+    face_boxes: dict[str, dict[str, float]] = {}
     self_seen = False
-    for emb in face_embeddings:
+    for item in face_embeddings:
+        emb = item.embedding if hasattr(item, "embedding") else item
+        bbox = getattr(item, "face_box", None)
         m = match_face(emb, index)
         if m is None:
             continue
@@ -98,7 +102,9 @@ def analyse_frame(face_embeddings: list[np.ndarray], index: EmbeddingIndex) -> F
             self_seen = True      # dropped silently
         else:
             matched.add(m.profile_id)
-    return FrameResult(len(face_embeddings), matched, self_seen)
+            if bbox is not None:
+                face_boxes[m.profile_id] = bbox
+    return FrameResult(len(face_embeddings), matched, self_seen, face_boxes)
 
 
 @dataclass
@@ -111,9 +117,14 @@ class PresenceTracker:
     _streak: dict = field(default_factory=dict)      # candidate id -> consecutive frames
     _last_seen: dict = field(default_factory=dict)   # active id -> last sighting time
     _order: list = field(default_factory=list)       # active ids by entry time
+    _face_boxes: dict = field(default_factory=dict)  # profile id -> latest normalized bbox
     ever_active: set = field(default_factory=set)
 
-    def update(self, matched_ids: set[str], now: float) -> list[str]:
+    def update(self, matched_ids: set[str], now: float,
+               face_boxes: dict[str, dict[str, float]] | None = None) -> list[str]:
+        if face_boxes:
+            for pid, box in face_boxes.items():
+                self._face_boxes[pid] = box
         for pid in matched_ids:
             if pid in self._last_seen:
                 self._last_seen[pid] = now
@@ -127,11 +138,16 @@ class PresenceTracker:
         for pid in list(self._streak):
             if pid not in matched_ids:
                 del self._streak[pid]       # streak must be consecutive
+                self._face_boxes.pop(pid, None)
         for pid in list(self._order):
             if pid not in matched_ids and now - self._last_seen[pid] > self.exit_grace_s:
                 self._order.remove(pid)
                 del self._last_seen[pid]
+                self._face_boxes.pop(pid, None)
         return list(self._order)
+
+    def face_box_for(self, pid: str) -> dict[str, float] | None:
+        return self._face_boxes.get(pid)
 
     @property
     def active(self) -> list[str]:

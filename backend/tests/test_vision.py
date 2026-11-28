@@ -241,3 +241,19 @@ def test_index_refreshes_after_enrol_and_delete(env):
     assert set(c.app.state.index.profile_ids) == {"lukas", "me"}
     assert c.delete("/api/profiles/lukas").status_code == 204
     assert c.app.state.index.profile_ids == ["me"]
+
+
+def test_face_box_tracked_and_cleared_on_exit():
+    from app.embedder import DetectedFace
+    idx = make_index(lukas=(False, [vec("lukas")]), me=(True, [vec("me")]))
+    box1 = {"x": 0.25, "y": 0.2, "w": 0.2, "h": 0.3}
+    res = vision.analyse_frame([DetectedFace(vec("lukas"), box1), DetectedFace(vec("me"), {"x": 0.0, "y": 0.0, "w": 0.1, "h": 0.1})], idx)
+    assert res.matched_ids == {"lukas"}
+    assert res.face_boxes == {"lukas": box1}
+
+    tracker = vision.PresenceTracker(enter_frames=2, exit_grace_s=5.0)
+    tracker.update(res.matched_ids, 0.0, res.face_boxes)
+    tracker.update(res.matched_ids, 0.5, res.face_boxes)
+    assert tracker.face_box_for("lukas") == box1
+    tracker.update(set(), 6.0)
+    assert tracker.face_box_for("lukas") is None

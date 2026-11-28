@@ -71,6 +71,7 @@ class Session:
                 "initials": vision.initials(row["name"]),
                 "last_spoken_human": vision.humanize_last_spoken(row["last_spoken"]),
                 "conversation_starters": json.loads(row["conversation_starters"]),
+                "face_box": self.tracker.face_box_for(pid),
                 "highlighted_facts": [],   # filled by T-7
             })
         t = self.last_telemetry
@@ -97,7 +98,9 @@ class Session:
     def _infer(self, jpeg: bytes, index: vision.EmbeddingIndex):
         """Runs in a worker thread: detect + embed + match. No DB access, nothing stored."""
         started = time.perf_counter()
-        faces = self.app.state.embedder.detect_embeddings(jpeg)
+        embedder = self.app.state.embedder
+        faces = (embedder.detect_faces(jpeg) if hasattr(embedder, "detect_faces")
+                 else embedder.detect_embeddings(jpeg))
         result = vision.analyse_frame(faces, index)
         return result, int((time.perf_counter() - started) * 1000)
 
@@ -113,7 +116,7 @@ class Session:
                 result, latency = await asyncio.to_thread(self._infer, jpeg, index)
             except Exception:  # a bad frame must never kill the call
                 result, latency = vision.FrameResult(0, set(), False), None
-            self.tracker.update(result.matched_ids, time.monotonic())
+            self.tracker.update(result.matched_ids, time.monotonic(), result.face_boxes)
             self.last_telemetry = {"vision_latency_ms": latency,
                                    "faces_detected": result.faces_detected,
                                    "self_filtered": result.self_filtered}
