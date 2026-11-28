@@ -716,8 +716,7 @@ async function renderCalendar() {
       h("div", { class: "cal-body" },
         h("div", { class: "cal-title-row" },
           h("span", { class: "cal-name" }, hol.name),
-          dayBadge(hol.days)),
-        h("p", { class: "cal-msg" }, hol.message))));
+          dayBadge(hol.days)))));
 
   view.replaceChildren(
     pageHeader("Calendar", `Holidays and family birthdays that trigger call reminders · Today is ${todayLabel}`,
