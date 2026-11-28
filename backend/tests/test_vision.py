@@ -233,7 +233,10 @@ def test_ws_rejects_invalid_messages_and_stays_open(env):
             ws.send_json(bad)
             assert ws.receive_json()["code"] == "invalid_payload"
         ws.send_json({"type": "audio_chunk", "timestamp_ms": 1, "sample_rate": 16000, "data_b64": "AA=="})
-        assert ws.receive_json()["type"] == "context_update"
+        assert ws.receive_json()["code"] == "invalid_payload"   # odd byte count: not whole int16 samples
+        ws.send_json({"type": "audio_chunk", "timestamp_ms": 1, "sample_rate": 16000, "data_b64": "AAA="})
+        ws.send_json({"type": "end_session"})
+        assert ws.receive_json()["type"] == "session_ended"     # short audio: accepted, no update
 
 
 def test_index_refreshes_after_enrol_and_delete(env):

@@ -7,9 +7,11 @@ import binascii
 import json
 import time
 
+import numpy as np
+
 from fastapi import WebSocket, WebSocketDisconnect
 
-from . import db, vision
+from . import asr, db, vision
 
 PROCESSING_MODE = "100% LOCAL (ON-DEVICE)"
 MAX_VIDEO_B64 = 1_500_000
@@ -36,8 +38,14 @@ def validate(msg) -> str | None:
     limit = MAX_VIDEO_B64 if t == "video_frame" else MAX_AUDIO_B64
     if not isinstance(data, str) or len(data) > limit:
         return f"data_b64 must be a string of at most {limit} characters"
-    if t == "audio_chunk" and msg.get("sample_rate") != 16000:
-        return "sample_rate must be 16000"
+    if t == "audio_chunk":
+        if msg.get("sample_rate") != 16000:
+            return "sample_rate must be 16000"
+        try:
+            if len(base64.b64decode(data, validate=True)) % 2:
+                return "audio data must be whole int16 samples"
+        except (binascii.Error, ValueError):
+            return "data_b64 is not valid base64"
     return None
 
 
@@ -49,6 +57,11 @@ class Session:
         self.send_lock = asyncio.Lock()
         self.latest_frame: bytes | None = None
         self.frame_ready = asyncio.Event()
+        self.window = asr.AudioWindow()
+        self.audio_ready = asyncio.Event()
+        self.transcript = ""       # RAM-only, overlap-deduplicated; discarded when the call ends
+        self.highlights = asr.HighlightTracker()
+        self.asr_latency_ms: int | None = None
         self.frames_dropped = 0   # internal counter; not part of the WS contract
         self.last_telemetry = {"vision_latency_ms": None, "faces_detected": 0, "self_filtered": False}
 
@@ -60,6 +73,8 @@ class Session:
     def build_update(self) -> dict:
         conn = self.app.state.db
         people = []
+        now_ms = int(time.monotonic() * 1000)
+        self.highlights.retain_only(self.tracker.active)
         for pid in self.tracker.active:
             row = conn.execute("SELECT * FROM profiles WHERE id = ?", (pid,)).fetchone()
             if row is None:   # deleted mid-call
@@ -72,7 +87,7 @@ class Session:
                 "last_spoken_human": vision.humanize_last_spoken(row["last_spoken"]),
                 "conversation_starters": json.loads(row["conversation_starters"]),
                 "face_box": self.tracker.face_box_for(pid),
-                "highlighted_facts": [],   # filled by T-7
+                "highlighted_facts": self.highlights.snapshot(pid, now_ms),
             })
         t = self.last_telemetry
         return {
@@ -80,7 +95,7 @@ class Session:
             "active_people": people,
             "telemetry": {
                 "vision_latency_ms": t["vision_latency_ms"],
-                "asr_latency_ms": None,
+                "asr_latency_ms": self.asr_latency_ms,
                 "processing_mode": PROCESSING_MODE,
                 "faces_detected": t["faces_detected"],
                 "self_filtered": t["self_filtered"],
@@ -122,10 +137,55 @@ class Session:
                                    "self_filtered": result.self_filtered}
             await self.send(self.build_update())
 
+    # ---- audio path -----------------------------------------------------------------------
+    def _active_facts(self) -> dict[str, list]:
+        """Facts of the currently active people (small query on the event-loop thread)."""
+        conn = self.app.state.db
+        out = {}
+        for pid in self.tracker.active:
+            rows = conn.execute("SELECT id, display_text, trigger_keywords, photo_id FROM facts"
+                                " WHERE profile_id = ?", (pid,)).fetchall()
+            out[pid] = [(r["id"], r["display_text"], json.loads(r["trigger_keywords"]), r["photo_id"])
+                        for r in rows]
+        return out
+
+    def _transcribe(self, pcm: np.ndarray, hotwords: str | None) -> tuple[str, int]:
+        started = time.perf_counter()
+        text = self.app.state.transcriber.transcribe(pcm, hotwords)
+        return text, int((time.perf_counter() - started) * 1000)
+
+    async def audio_worker(self) -> None:
+        while True:
+            await self.audio_ready.wait()
+            self.audio_ready.clear()
+            if not self.window.ready():
+                continue
+            pcm = self.window.take()
+            if asr.is_silent(pcm):
+                continue
+            facts = self._active_facts()
+            keywords = [k for fs in facts.values() for f in fs for k in f[2]]
+            try:
+                text, latency = await asyncio.to_thread(
+                    self._transcribe, pcm, " ".join(dict.fromkeys(keywords)) or None)
+            except Exception:  # ASR trouble must never end the call
+                continue
+            self.asr_latency_ms = latency
+            if text:
+                self.transcript = asr.dedupe_append(self.transcript, text)
+                norm = asr.normalize_text(text)
+                now_ms = int(time.monotonic() * 1000)
+                for pid, fs in facts.items():
+                    for fact_id, display, kws, photo_id in fs:
+                        hit = asr.find_keyword(norm, kws)
+                        if hit:
+                            self.highlights.trigger(pid, fact_id, display, hit, photo_id, now_ms)
+            await self.send(self.build_update())
+
     # ---- main loop ------------------------------------------------------------------------
     async def run(self) -> None:
         await self.ws.accept()
-        worker = asyncio.create_task(self.video_worker())
+        workers = [asyncio.create_task(self.video_worker()), asyncio.create_task(self.audio_worker())]
         try:
             while True:
                 raw = await self.ws.receive_text()
@@ -146,9 +206,14 @@ class Session:
                         self.submit_frame(base64.b64decode(msg["data_b64"], validate=True))
                     except (binascii.Error, ValueError):
                         await self.send(_error("data_b64 is not valid base64"))
-                else:  # audio_chunk: T-7 processes it; for now answer with a telemetry tick
-                    await self.send(self.build_update())
+                else:  # audio_chunk
+                    pcm = np.frombuffer(base64.b64decode(msg["data_b64"]), dtype="<i2")
+                    self.window.append(pcm)
+                    if self.window.ready():
+                        self.audio_ready.set()
         except WebSocketDisconnect:
             pass
         finally:
-            worker.cancel()
+            for w in workers:
+                w.cancel()
+            self.transcript = ""   # nothing from the call is kept
