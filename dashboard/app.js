@@ -233,7 +233,7 @@ function route() {
   if (!routes[name]) name = "people";
   document.querySelectorAll(".nav a").forEach((a) =>
     a.dataset.route === name ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
-  document.title = `${titles[name]} · Memory Engine`;
+  document.title = `${titles[name]} · Anchor`;
   view.replaceChildren();
   view.setAttribute("aria-busy", "true");
   const spin = setTimeout(() => view.replaceChildren(loadingBlock()), 150);   // no flash on fast loads
@@ -299,7 +299,7 @@ async function renderProfile(id) {
   const p = (await api("/profiles")).find((x) => x.id === id);
   if (!p) { location.hash = "#/people"; return; }
   const reload = () => renderProfile(id);
-  document.title = `${p.name} · Memory Engine`;
+  document.title = `${p.name} · Anchor`;
 
   // Facts
   const factList = p.facts.length
