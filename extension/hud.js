@@ -523,8 +523,8 @@
       entry.lastStepTime = null;
       return;
     }
-    // Slow, flowy exponential glide (~3.2 rad/s) for a calm, premium drift toward the face.
-    const alpha = 1 - Math.exp(-dt * 3.2);
+    // Gentle, ultra-smooth exponential glide (~1.8 rad/s) for a calm, fluid drift toward the face.
+    const alpha = 1 - Math.exp(-dt * 1.8);
     entry.curX += dx * alpha;
     entry.curY += dy * alpha;
     entry.el.style.transform = `translate3d(${entry.curX.toFixed(1)}px, ${entry.curY.toFixed(1)}px, 0)`;
@@ -610,8 +610,25 @@
         root.appendChild(entry.el);
       }
 
-      entry.initialsEl.textContent =
+      const initialsText =
         person.initials || (person.name || "?").slice(0, 2).toUpperCase();
+      if (person.avatar_url) {
+        if (entry.avatarUrl !== person.avatar_url) {
+          entry.avatarUrl = person.avatar_url;
+          const img = document.createElement("img");
+          img.src = person.avatar_url;
+          img.alt = person.name || "";
+          img.style.cssText =
+            "width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;";
+          img.addEventListener("error", () => {
+            entry.initialsEl.textContent = initialsText;
+          });
+          entry.initialsEl.replaceChildren(img);
+        }
+      } else {
+        entry.avatarUrl = null;
+        entry.initialsEl.textContent = initialsText;
+      }
       entry.nameEl.textContent = person.name || "";
       const parts = [person.relationship];
       if (person.last_spoken_human) {
@@ -627,7 +644,7 @@
           entry.curX = tx;
           entry.curY = ty;
           entry.el.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0)`;
-        } else if (Math.hypot(tx - entry.targetX, ty - entry.targetY) > 10) {
+        } else if (Math.hypot(tx - entry.targetX, ty - entry.targetY) > 4) {
           entry.targetX = tx;
           entry.targetY = ty;
           if (!entry.rafId) {

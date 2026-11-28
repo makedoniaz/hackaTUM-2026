@@ -71,6 +71,7 @@
         "name": { "type": "string" },
         "relationship": { "type": "string" },
         "initials": { "type": "string" },
+        "avatar_url": { "type": ["string", "null"] },
         "last_spoken_human": { "type": ["string", "null"] },
         "conversation_starters": { "type": "array", "items": { "type": "string" } },
         "highlighted_facts": { "type": "array", "maxItems": 2, "items": { "$ref": "#/$defs/highlighted_fact" } },

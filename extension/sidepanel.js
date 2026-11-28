@@ -1,5 +1,5 @@
 const WS_URL = "ws://localhost:8000/ws/session";
-const FRAME_INTERVAL_MS = 400; // 2.5 FPS
+const FRAME_INTERVAL_MS = 250; // ~4 FPS for smoother head tracking
 const MAX_VIDEO_WIDTH = 960;
 const JPEG_QUALITY = 0.7;
 const MAX_VIDEO_B64_CHARS = 1_500_000;
@@ -30,7 +30,6 @@ let frameTimer = null;
 let ws = null;
 let frameCount = 0;
 let audioCount = 0;
-let mockupFactUntil = 0;
 
 function sendToHud(message) {
   if (!activeTabId) return;
@@ -89,23 +88,6 @@ function connectWebSocket() {
           const faces = typeof msg.telemetry.faces_detected === "number" ? msg.telemetry.faces_detected : "—";
           const self = msg.telemetry.self_filtered ? "Yes" : "No";
           telemFacesEl.textContent = `${faces} / ${self}`;
-        }
-        if (Date.now() < mockupFactUntil && Array.isArray(msg.active_people) && msg.active_people.length > 0) {
-          msg.active_people = msg.active_people.map((p, idx) =>
-            idx === 0 && (!p.highlighted_facts || p.highlighted_facts.length === 0)
-              ? {
-                  ...p,
-                  highlighted_facts: [
-                    {
-                      fact_id: "mockup-fact-1",
-                      display_text: "This is Timur. Your grandson",
-                      triggered_by: "mockup",
-                      expires_in_ms: 15000,
-                    },
-                  ],
-                }
-              : p
-          );
         }
         sendToHud({ type: "HUD_UPDATE", payload: msg, wsState: "Connected" });
       } else if (msg.type === "error") {
@@ -285,8 +267,7 @@ previewBtn.addEventListener("click", async () => {
     .executeScript({ target: { tabId: targetTabId }, files: ["hud.js"] })
     .catch(() => {});
 
-  mockupFactUntil = Date.now() + 15000;
-  if (mediaStream) return; // When live capture is active, inject the card onto the live tracked face.
+  if (mediaStream) return; // When live capture is active, the live profile card is already shown.
   sendToHud({
     type: "HUD_UPDATE",
     wsState: "Mockup Preview",
@@ -301,14 +282,7 @@ previewBtn.addEventListener("click", async () => {
           last_spoken_human: "3 days ago",
           conversation_starters: [],
           face_box: { x: 0.38, y: 0.24, w: 0.22, h: 0.34 },
-          highlighted_facts: [
-            {
-              fact_id: "mockup-fact-1",
-              display_text: "This is Timur. Your grandson",
-              triggered_by: "mockup",
-              expires_in_ms: 15000,
-            },
-          ],
+          highlighted_facts: [],
         },
       ],
       telemetry: {

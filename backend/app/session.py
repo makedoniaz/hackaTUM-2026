@@ -83,11 +83,16 @@ class Session:
             row = conn.execute("SELECT * FROM profiles WHERE id = ?", (pid,)).fetchone()
             if row is None:   # deleted mid-call
                 continue
+            photo = conn.execute(
+                "SELECT id FROM photos WHERE profile_id = ? ORDER BY created_at, id LIMIT 1",
+                (pid,),
+            ).fetchone()
             people.append({
                 "profile_id": pid,
                 "name": row["name"],
                 "relationship": row["relationship"],
                 "initials": vision.initials(row["name"]),
+                "avatar_url": f"http://localhost:8000/api/photos/{photo['id']}" if photo else None,
                 "last_spoken_human": vision.humanize_last_spoken(row["last_spoken"]),
                 "conversation_starters": json.loads(row["conversation_starters"]),
                 "face_box": self.tracker.face_box_for(pid),
