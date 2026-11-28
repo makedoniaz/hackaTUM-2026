@@ -1,0 +1,52 @@
+<!doctype html>
+<!-- Just the REAL extension HUD widget (extension/hud.js) on a transparent page, for slides/animations.
+     widget.html?s=<scenario>&part=pill|full   (scenarios: tools/scenarios.js; "anchor" = app-name card)
+     Avatar: tools/avatars/<scenario>.jpg (square face crop of the call photo), or the scenario's own "avatar".
+     Captured to transparent PNGs by tools/shoot-widget.mjs. Serve the repo root (see call-mock.html). -->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>widget</title>
+<style>html, body { margin: 0; background: transparent; overflow: hidden; }</style>
+</head>
+<body>
+<script src="scenarios.js"></script>
+<script>
+  const q = new URLSearchParams(location.search);
+  const key = q.get("s") || "maria";
+  const S = SCENARIOS[key];
+  const withFacts = q.get("part") !== "pill";
+
+  const listeners = [];
+  window.chrome = { runtime: { onMessage: { addListener: (fn) => listeners.push(fn) }, sendMessage: () => Promise.resolve() } };
+  const send = (msg) => listeners.forEach((fn) => fn(msg));
+
+  // Face box near the top-left with h = 0.34, so the HUD draws the card at full scale (1.0) next to it.
+  const contextUpdate = () => ({
+    type: "context_update",
+    active_people: [{
+      profile_id: "demo-" + S.name.toLowerCase(),
+      name: S.name,
+      relationship: S.relationship || null,
+      initials: S.initials || S.name[0],
+      avatar_url: S.avatar || `avatars/${key}.jpg`,   // square face crop from the call photo
+      last_spoken_human: S.lastSpoken || null,
+      conversation_starters: [],
+      highlighted_facts: withFacts ? (S.facts || []).map(([text, trigger], i) => (
+        { fact_id: "f" + (i + 1), display_text: text, triggered_by: trigger, expires_in_ms: 15000 })) : [],
+      face_box: { x: 0.06, y: 0.2, w: 0, h: 0.34 },
+    }],
+    mentioned_people: [],
+    telemetry: { vision_latency_ms: 41, asr_latency_ms: 230, processing_mode: "CPU", faces_detected: 1, self_filtered: true },
+  });
+
+  const s = document.createElement("script");
+  s.src = "/extension/hud.js";
+  s.onload = () => {
+    send({ type: "HUD_SHOW", wsState: "Connected" });
+    setTimeout(() => send({ type: "HUD_UPDATE", payload: contextUpdate(), wsState: "Connected", forceShowPill: true }), 300);
+  };
+  document.body.appendChild(s);
+</script>
+</body>
+</html>

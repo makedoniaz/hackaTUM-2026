@@ -1,0 +1,118 @@
+<!doctype html>
+<!-- Mock video call with the REAL extension HUD (extension/hud.js) rendered on top.
+     Used only to produce showcase/assets/call-demo*.jpg (see tools/shoot.mjs). Serve the repo root:
+       backend/.venv/Scripts/python -m http.server 8011 --bind 127.0.0.1
+     then open http://127.0.0.1:8011/showcase/tools/call-mock.html?s=maria   (people: tools/scenarios.js)
+     Photo: "Older woman enjoying a video call at home..." by Shixart1985, CC BY 2.0, via Wikimedia Commons
+     (cropped). The face box comes from the engine's own InsightFace detector (buffalo_sc). -->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Family call</title>
+<style>
+  :root { --bar: 80px; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #101114; color: #e8eaed; font: 14px/1.4 system-ui, "Segoe UI", sans-serif; overflow: hidden; }
+  .tile { position: fixed; left: 14px; right: 14px; top: 14px; bottom: var(--bar); border-radius: 14px; overflow: hidden; background: #1d1f24; }
+  .tile img.cam { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; display: block; }
+  .label { position: absolute; left: 16px; bottom: 14px; padding: 5px 10px; border-radius: 8px; background: rgba(0, 0, 0, .45); font-weight: 500; font-size: 14px; }
+  .speaking { position: absolute; right: 16px; top: 14px; width: 30px; height: 30px; border-radius: 50%; background: #3b6cf0; display: grid; place-items: center; }
+  .speaking i { display: inline-block; width: 3px; margin: 0 1px; border-radius: 2px; background: #fff; }
+  .self { position: absolute; right: 16px; bottom: 14px; width: 232px; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden;
+          background: radial-gradient(70% 90% at 50% 30%, #4a4f5c, #24272e); box-shadow: 0 6px 20px rgba(0, 0, 0, .4); display: grid; place-items: center; }
+  .self .av { width: 58px; height: 58px; border-radius: 50%; background: #7b5ea7; display: grid; place-items: center; font-size: 24px; font-weight: 600; }
+  .self span { position: absolute; left: 10px; bottom: 7px; font-size: 12px; }
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; height: var(--bar); display: flex; align-items: center; padding: 0 26px; }
+  .bar .meta { flex: 1; font-size: 15px; color: #e8eaed; }
+  .bar .meta b { font-weight: 500; }
+  .controls { display: flex; gap: 10px; }
+  .btn { width: 46px; height: 46px; border-radius: 50%; background: #34363c; display: grid; place-items: center; }
+  .btn svg { width: 22px; height: 22px; fill: none; stroke: #e8eaed; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .btn.end { width: 64px; border-radius: 24px; background: #e2483d; }
+  .btn.end svg { stroke: none; fill: #fff; }
+  .right { flex: 1; display: flex; justify-content: flex-end; gap: 14px; }
+  .right .btn { background: transparent; }
+</style>
+</head>
+<body>
+  <div class="tile" id="tile">
+    <img class="cam" id="cam" alt="" />
+    <div class="speaking"><span><i style="height:8px"></i><i style="height:13px"></i><i style="height:8px"></i></span></div>
+    <div class="label" id="label"></div>
+    <div class="self"><div class="av">H</div><span>You</span></div>
+  </div>
+  <div class="bar">
+    <div class="meta"><b id="time"></b> &nbsp;|&nbsp; <span id="meeting"></span></div>
+    <div class="controls">
+      <div class="btn"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div>
+      <div class="btn"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/></svg></div>
+      <div class="btn"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 12h4M7 15h7"/></svg></div>
+      <div class="btn"><svg viewBox="0 0 24 24"><path d="M8 13V5a1.5 1.5 0 0 1 3 0v6M11 11V4a1.5 1.5 0 0 1 3 0v7M14 11V5.5a1.5 1.5 0 0 1 3 0V14a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-2.7L3.5 14a1.5 1.5 0 0 1 2.5-1.6L8 15"/></svg></div>
+      <div class="btn end"><svg viewBox="0 0 24 24"><path d="M12 9c-3.2 0-6.2.9-8.6 2.6-.6.4-.8 1.2-.5 1.9l1 2c.3.6 1 .9 1.7.7l2.7-.9c.5-.2.9-.7.9-1.3v-1.6c1.8-.5 3.8-.5 5.6 0V14c0 .6.4 1.1.9 1.3l2.7.9c.7.2 1.4-.1 1.7-.7l1-2c.3-.7.1-1.5-.5-1.9C18.2 9.9 15.2 9 12 9z"/></svg></div>
+    </div>
+    <div class="right">
+      <div class="btn"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .7 3.2 2.5 3.6 5.2"/></svg></div>
+      <div class="btn"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4z"/></svg></div>
+    </div>
+  </div>
+
+<script src="scenarios.js"></script>
+<script>
+  const S = SCENARIOS[new URLSearchParams(location.search).get("s") || "maria"];
+  document.title = S.meeting;
+  document.getElementById("label").textContent = S.name;
+  document.getElementById("time").textContent = S.time;
+  document.getElementById("meeting").textContent = S.meeting;
+
+  // Stub just enough of the extension API for hud.js to run outside Chrome's extension context.
+  const listeners = [];
+  window.chrome = { runtime: { onMessage: { addListener: (fn) => listeners.push(fn) }, sendMessage: () => Promise.resolve() } };
+  const send = (msg) => listeners.forEach((fn) => fn(msg));
+
+  // Face box in the source photo, from InsightFace buffalo_sc (normalised to the 1920x1080 image).
+  const PHOTO = { w: 1920, h: 1080, face: S.face };
+
+  // Map the face box through object-fit: cover / object-position: 50% 30% into viewport coordinates.
+  function faceBoxInViewport() {
+    const r = document.getElementById("tile").getBoundingClientRect();
+    const s = Math.max(r.width / PHOTO.w, r.height / PHOTO.h);
+    const dw = PHOTO.w * s, dh = PHOTO.h * s;
+    const ox = r.left + (r.width - dw) * 0.5, oy = r.top + (r.height - dh) * 0.3;
+    const f = PHOTO.face, vw = innerWidth, vh = innerHeight;
+    return { x: (ox + f.x * dw) / vw, y: (oy + f.y * dh) / vh, w: (f.w * dw) / vw, h: (f.h * dh) / vh };
+  }
+
+  // A context_update exactly as the engine sends it (contracts/ws_messages.schema.json).
+  const contextUpdate = () => ({
+    type: "context_update",
+    active_people: [{
+      profile_id: "demo-" + S.name.toLowerCase(),
+      name: S.name,
+      relationship: S.relationship,
+      initials: S.name[0],
+      avatar_url: null,
+      last_spoken_human: S.lastSpoken,
+      conversation_starters: [],
+      highlighted_facts: S.facts.map(([text, trigger], i) => (
+        { fact_id: "f" + (i + 1), display_text: text, triggered_by: trigger, expires_in_ms: 15000 })),
+      face_box: faceBoxInViewport(),
+    }],
+    mentioned_people: [],
+    telemetry: { vision_latency_ms: 41, asr_latency_ms: 230, processing_mode: "CPU", faces_detected: 2, self_filtered: true },
+  });
+
+  function start() {
+    const s = document.createElement("script");
+    s.src = "/extension/hud.js";
+    s.onload = () => {
+      send({ type: "HUD_SHOW", wsState: "Connected" });
+      setTimeout(() => send({ type: "HUD_UPDATE", payload: contextUpdate(), wsState: "Connected", forceShowPill: true }), 300);
+    };
+    document.body.appendChild(s);
+  }
+  const img = document.getElementById("cam");
+  img.src = S.photo;
+  img.complete ? start() : img.addEventListener("load", start);
+</script>
+</body>
+</html>

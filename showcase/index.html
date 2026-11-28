@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Anchor · hackaTUM 2026</title>
+  <meta name="description" content="Anchor: a free, non-profit memory aid for people living with dementia. It recognises family and brings back what matters to them, entirely on the device." />
+  <meta name="theme-color" content="#07080c" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fbbf24' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='5' r='2.6'/%3E%3Cpath d='M12 7.6V21M8 11h8M4.5 13.5a7.5 7.5 0 0 0 15 0'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+  <!-- No third-party requests on purpose: no web fonts, no analytics, no CDN. -->
+</head>
+<body>
+  <div class="aurora" aria-hidden="true"><span></span><span></span></div>
+
+  <header class="nav">
+    <span class="brand"><svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.6"/><path d="M12 7.6V21M8 11h8M4.5 13.5a7.5 7.5 0 0 0 15 0"/></svg><span data-bind="project.short"></span></span>
+    <button class="btn" type="button" data-open-qr>Scan</button>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div>
+        <h1 class="reveal">Hold on to<br /><em>who matters.</em></h1>
+        <p class="lede reveal">
+          Anchor is a non-profit memory aid for people living with dementia. It recognises family and quietly
+          brings back what matters to them, entirely on the device.
+        </p>
+      </div>
+
+      <figure class="stage reveal">
+        <button class="call" type="button" data-open-shot aria-label="Enlarge screenshot">
+          <span class="call-bar"><span class="rec"></span>Live demo</span>
+          <img src="assets/call-demo.jpg" width="2560" height="1520"
+               alt="A video call with Maria. Next to her face the overlay shows: Maria, your sister, spoken 2 days ago; just back from Lake Garda with her grandchildren; her dog Bruno turned 10 last week." />
+        </button>
+      </figure>
+    </section>
+
+    <section class="logos-strip reveal" aria-label="Organisations we are reaching out to">
+      <div class="marquee" data-render="orgs"></div>
+    </section>
+
+    <section class="section features">
+      <div class="feature reveal"><h3>Recognises family</h3><p>Only people the family enrolled.</p></div>
+      <div class="feature reveal" style="--d:.08s"><h3>Recalls what matters</h3><p>The right memory, right on time.</p></div>
+      <div class="feature reveal" style="--d:.16s"><h3>Never leaves the device</h3><p>No cloud. Faces stay private.</p></div>
+    </section>
+
+    <section class="section">
+      <div class="charity reveal">
+        <span class="heart-lg" aria-hidden="true">♥</span>
+        <div>
+          <h2>Non-profit by design.</h2>
+          <p>Free for every family. No ads, no subscriptions, no data sold.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="closing reveal">
+        <div>
+          <h2>Team</h2>
+          <div class="team" data-render="team"></div>
+        </div>
+        <button class="qr-frame" type="button" data-open-qr aria-label="Show QR code full screen"><span data-qr></span></button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span><span data-bind="project.name"></span> · <span data-bind="project.event"></span> · Not a medical device · Logos: organisations contacted or next on our list, no endorsement implied · Not affiliated with Meta</span>
+    <span>Photo: <a href="https://commons.wikimedia.org/wiki/File:Older_woman_enjoying_a_video_call_at_home_while_smiling_and_expressing_gratitude.jpg" target="_blank" rel="noopener">Shixart1985</a>, <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener">CC BY 2.0</a></span>
+  </footer>
+
+  <div class="modal" data-qr-modal hidden>
+    <div class="modal-inner">
+      <div class="qr-frame qr-frame-lg" data-qr></div>
+      <button class="btn" type="button" data-close>Close</button>
+    </div>
+  </div>
+  <div class="modal" data-shot-modal hidden>
+    <div class="modal-inner">
+      <img class="shot-lg" src="assets/call-demo.jpg" alt="" />
+      <button class="btn" type="button" data-close>Close</button>
+    </div>
+  </div>
+
+  <script src="content.js"></script>
+  <script src="qr.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
