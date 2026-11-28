@@ -12,7 +12,7 @@ from .embedder import EMBEDDING_DIM
 MATCH_THRESHOLD = 0.45   # min cosine similarity to accept a profile (tune on the test clip)
 MATCH_MARGIN = 0.08      # min gap to the best *other* profile
 ENTER_FRAMES = 2         # consecutive matching frames before a person becomes active
-EXIT_GRACE_S = 9.0       # keep a person this long after they vanish
+EXIT_GRACE_S = 1.5       # keep a person briefly after they vanish (anti-flicker)
 MAX_ACTIVE = 3
 
 
