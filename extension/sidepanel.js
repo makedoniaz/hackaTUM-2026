@@ -228,7 +228,11 @@ async function startCapture(streamId, tabId = null) {
     }
 
     videoEl.srcObject = mediaStream;
-    await videoEl.play();
+    try {
+      await videoEl.play();
+    } catch (playErr) {
+      if (playErr?.name !== "AbortError") throw playErr;
+    }
 
     connectWebSocket();
     frameTimer = setInterval(captureAndSendFrame, FRAME_INTERVAL_MS);
@@ -268,6 +272,7 @@ async function stopCapture(sendEndSession = true) {
     mediaStream = null;
   }
 
+  videoEl.pause();
   videoEl.srcObject = null;
 
   if (ws) {
