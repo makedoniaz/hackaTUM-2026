@@ -102,6 +102,7 @@
       position: fixed;
       top: 0;
       left: 0;
+      transform-origin: top left;
       display: flex;
       flex-direction: column;
       align-items: flex-start;
@@ -488,17 +489,22 @@
   const factExpiryTimers = new Map();
   const activePeopleMap = new Map(); // profile_id -> { el, nameEl, subEl, initialsEl, factsEl, anchored, curX, curY, targetX, targetY, rafId, factIdsKey }
 
-  function computeAnchorTarget(box, el) {
+  function computeAnchorScale(box) {
+    // Map normalized face height ~0.08..0.32 -> scale 0.68..1.0 (current size is max).
+    const t = Math.max(0, Math.min(1, ((box?.h ?? 0.28) - 0.08) / 0.24));
+    return 0.68 + t * 0.32;
+  }
+
+  function computeAnchorTarget(box, el, scale = 1) {
     const vw = window.innerWidth || 1280;
     const vh = window.innerHeight || 720;
-    const rect = el.getBoundingClientRect();
-    const cardW = rect.width || 300;
-    const cardH = rect.height || 100;
+    const cardW = (el.offsetWidth || 300) * scale;
+    const cardH = (el.offsetHeight || 100) * scale;
     const fx = box.x * vw;
     const fy = box.y * vh;
     const fw = box.w * vw;
     const fh = box.h * vh;
-    const gap = 18;
+    const gap = Math.round(18 * scale);
     const margin = 16;
 
     // Prefer right of face; flip to left if it would clip off-screen.
@@ -509,14 +515,20 @@
     tx = Math.max(margin, Math.min(vw - cardW - margin, tx));
     let ty = fy + fh * 0.15;
     ty = Math.max(margin, Math.min(vh - cardH - margin, ty));
-    return { tx, ty };
+    return { tx, ty, ts: scale };
+  }
+
+  function applyAnchorTransform(entry) {
+    entry.el.style.transform =
+      `translate3d(${entry.curX.toFixed(1)}px, ${entry.curY.toFixed(1)}px, 0) scale(${entry.curScale.toFixed(4)})`;
   }
 
   function stepAnchorFollow(entry, now) {
     if (reducedMotion.matches) {
       entry.curX = entry.targetX;
       entry.curY = entry.targetY;
-      entry.el.style.transform = `translate3d(${entry.curX.toFixed(1)}px, ${entry.curY.toFixed(1)}px, 0)`;
+      entry.curScale = entry.targetScale;
+      applyAnchorTransform(entry);
       entry.rafId = null;
       entry.lastStepTime = null;
       return;
@@ -527,10 +539,12 @@
 
     const dx = entry.targetX - entry.curX;
     const dy = entry.targetY - entry.curY;
-    if (Math.abs(dx) < 0.4 && Math.abs(dy) < 0.4) {
+    const ds = entry.targetScale - entry.curScale;
+    if (Math.abs(dx) < 0.4 && Math.abs(dy) < 0.4 && Math.abs(ds) < 0.002) {
       entry.curX = entry.targetX;
       entry.curY = entry.targetY;
-      entry.el.style.transform = `translate3d(${entry.curX.toFixed(1)}px, ${entry.curY.toFixed(1)}px, 0)`;
+      entry.curScale = entry.targetScale;
+      applyAnchorTransform(entry);
       entry.rafId = null;
       entry.lastStepTime = null;
       return;
@@ -539,7 +553,8 @@
     const alpha = 1 - Math.exp(-dt * 1.8);
     entry.curX += dx * alpha;
     entry.curY += dy * alpha;
-    entry.el.style.transform = `translate3d(${entry.curX.toFixed(1)}px, ${entry.curY.toFixed(1)}px, 0)`;
+    entry.curScale += ds * alpha;
+    applyAnchorTransform(entry);
     entry.rafId = requestAnimationFrame((t) => stepAnchorFollow(entry, t));
   }
 
@@ -605,8 +620,10 @@
       anchored: true,
       curX: null,
       curY: null,
+      curScale: 1,
       targetX: 0,
       targetY: 0,
+      targetScale: 1,
       rafId: null,
       lastStepTime: null,
       factIdsKey: "",
@@ -667,16 +684,23 @@
       entry.subEl.textContent = parts.filter(Boolean).join(" · ");
 
       if (person.face_box) {
-        const { tx, ty } = computeAnchorTarget(person.face_box, entry.el);
+        const scale = computeAnchorScale(person.face_box);
+        const { tx, ty, ts } = computeAnchorTarget(person.face_box, entry.el, scale);
         if (entry.curX === null) {
           entry.targetX = tx;
           entry.targetY = ty;
+          entry.targetScale = ts;
           entry.curX = tx;
           entry.curY = ty;
-          entry.el.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0)`;
-        } else if (Math.hypot(tx - entry.targetX, ty - entry.targetY) > 4) {
+          entry.curScale = ts;
+          applyAnchorTransform(entry);
+        } else if (
+          Math.hypot(tx - entry.targetX, ty - entry.targetY) > 4 ||
+          Math.abs(ts - entry.targetScale) > 0.03
+        ) {
           entry.targetX = tx;
           entry.targetY = ty;
+          entry.targetScale = ts;
           if (!entry.rafId) {
             entry.lastStepTime = null;
             entry.rafId = requestAnimationFrame((t) => stepAnchorFollow(entry, t));
@@ -866,9 +890,11 @@
             entry.factsEl.appendChild(card);
           }
           if (person.face_box) {
-            const { tx, ty } = computeAnchorTarget(person.face_box, entry.el);
+            const scale = computeAnchorScale(person.face_box);
+            const { tx, ty, ts } = computeAnchorTarget(person.face_box, entry.el, scale);
             entry.targetX = tx;
             entry.targetY = ty;
+            entry.targetScale = ts;
             if (!entry.rafId) {
               entry.lastStepTime = null;
               entry.rafId = requestAnimationFrame((t) => stepAnchorFollow(entry, t));
