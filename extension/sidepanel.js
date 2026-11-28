@@ -14,6 +14,7 @@ const reconnectBtn = document.getElementById("reconnect-btn");
 const newSessionBtn = document.getElementById("new-session-btn");
 const previewBtn = document.getElementById("preview-btn");
 const reminderBtn = document.getElementById("reminder-btn");
+const notificationBtn = document.getElementById("notification-btn");
 const asrDebugBtn = document.getElementById("asr-debug-btn");
 const endBtn = document.getElementById("end-btn");
 const videoEl = document.getElementById("capture-video");
@@ -470,6 +471,54 @@ reminderBtn.addEventListener("click", async () => {
     type: "HUD_UPDATE",
     wsState: "Reminder Preview",
     payload,
+  });
+});
+
+notificationBtn.addEventListener("click", async () => {
+  let targetTabId = activeTabId;
+  if (!targetTabId) {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    targetTabId = tab?.id ?? null;
+    activeTabId = targetTabId;
+  }
+  if (!targetTabId) return;
+
+  await chrome.scripting
+    .executeScript({ target: { tabId: targetTabId }, files: ["hud.js"] })
+    .catch(() => {});
+
+  let notif = {
+    id: `debug-notif-${Date.now()}`,
+    kind: "birthday",
+    title: "Timur's Birthday",
+    message: "Timur has a birthday! Don't forget to congratulate him",
+    expires_in_ms: 10000,
+  };
+
+  try {
+    const res = await fetch("http://localhost:8000/api/calendar");
+    if (res.ok) {
+      const cal = await res.json();
+      if (Array.isArray(cal.today_notifications) && cal.today_notifications.length > 0) {
+        notif = { ...cal.today_notifications[0], id: `debug-${cal.today_notifications[0].id}-${Date.now()}`, expires_in_ms: 10000 };
+      } else if (Array.isArray(cal.birthdays) && cal.birthdays.length > 0) {
+        const b = cal.birthdays.find((x) => !x.is_self) || cal.birthdays[0];
+        notif = {
+          id: `debug-birthday-${b.profile_id}-${Date.now()}`,
+          kind: "birthday",
+          title: `${b.name}'s Birthday`,
+          message: b.message,
+          expires_in_ms: 10000,
+        };
+      }
+    }
+  } catch {
+    // Fallback to sample Timur birthday notification if backend is offline.
+  }
+
+  sendToHud({
+    type: "HUD_SHOW_NOTIFICATION",
+    notifications: [notif],
   });
 });
 

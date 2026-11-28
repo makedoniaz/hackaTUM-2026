@@ -20,6 +20,7 @@ function h(tag, attrs, ...kids) {
 const ICONS = {
   alert: '<circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>',
   arrowLeft: '<path d="M19 12H5M12 19l-7-7 7-7"/>',
+  calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
   camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
   clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
@@ -63,6 +64,21 @@ async function api(path, opts) {
 }
 
 const json = (body) => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+const patchJson = (body) => ({ method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+function formatBirthday(raw) {
+  if (!raw) return null;
+  const parts = raw.split("-").map(Number);
+  if (parts.length === 3) return `${parts[2]} ${MONTHS[parts[1] - 1] || ""} ${parts[0]}`.trim();
+  if (parts.length === 2) return `${parts[1]} ${MONTHS[parts[0] - 1] || ""}`.trim();
+  return raw;
+}
+function birthdayInputValue(raw) {
+  if (!raw) return "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+  if (/^\d{2}-\d{2}$/.test(raw)) return `${new Date().getFullYear()}-${raw}`;
+  return "";
+}
 const parseKeywords = (s) => s.split(",").map((w) => w.trim()).filter(Boolean);
 const initials = (name) => name.trim().split(/\s+/).map((p) => p[0]).join("").slice(0, 2).toUpperCase();
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -205,8 +221,8 @@ function cameraWidget(onCapture, { guide } = {}, ...extra) {
 }
 
 // ----------------------------------------------------------------- router
-const routes = { people: renderPeople, add: renderAdd, pending: renderPending, "asr-test": renderAsrTest };  // asr-test.js
-const titles = { people: "People", add: "Add person", pending: "Pending updates", "asr-test": "Speech test" };
+const routes = { people: renderPeople, add: renderAdd, pending: renderPending, calendar: renderCalendar, "asr-test": renderAsrTest };  // asr-test.js
+const titles = { people: "People", add: "Add person", pending: "Pending updates", calendar: "Calendar", "asr-test": "Speech test" };
 let firstRoute = true;
 
 function route() {
@@ -368,6 +384,26 @@ async function renderProfile(id) {
     ? h("ul", { class: "starters" }, p.conversation_starters.map((s) => h("li", {}, icon("message"), s)))
     : h("p", { class: "empty-line" }, "None added.");
 
+  // Birthday editor
+  const bdayInput = h("input", { type: "date", value: birthdayInputValue(p.birthday) });
+  const saveBdayBtn = h("button", { type: "submit", class: "btn primary" }, icon("check"), "Save birthday");
+  const clearBdayBtn = p.birthday
+    ? h("button", { type: "button", class: "btn ghost", onclick: (e) => guard(e.currentTarget, async () => {
+        await api(`/profiles/${id}`, patchJson({ birthday: null }));
+        toast("Birthday removed"); await reload();
+      }) }, "Clear")
+    : null;
+  const bdayForm = h("form", { class: "bday-form", onsubmit: (e) => {
+      e.preventDefault();
+      guard(saveBdayBtn, async () => {
+        await api(`/profiles/${id}`, patchJson({ birthday: bdayInput.value || null }));
+        toast(bdayInput.value ? "Birthday saved" : "Birthday removed");
+        await reload();
+      });
+    } },
+    field("Birthday", bdayInput, { optional: true, hint: "Shows a reminder in the top-left corner at the start of calls on this day." }),
+    h("div", { class: "row-actions" }, saveBdayBtn, clearBdayBtn));
+
   view.replaceChildren(
     h("a", { class: "back", href: "#/people" }, icon("arrowLeft"), "All people"),
     h("header", { class: "profile-head" }, avatar(p, "xl"),
@@ -376,6 +412,7 @@ async function renderProfile(id) {
         h("p", { class: "lede" }, p.relationship),
         h("div", { class: "chips" },
           p.is_self ? h("span", { class: "tag accent" }, "Self") : null,
+          p.birthday ? h("span", { class: "tag" }, icon("calendar"), "Birthday " + formatBirthday(p.birthday)) : null,
           h("span", { class: "tag" }, icon("clock"), lastSpoken(p)),
           h("span", { class: "tag" }, icon("user"), plural(p.embedding_count, "face embedding")))),
       h("button", { type: "button", class: "btn danger-ghost",
@@ -388,6 +425,8 @@ async function renderProfile(id) {
         h("section", { class: "card", "aria-labelledby": "photos-h" },
           h("div", { class: "card-head" }, h("h2", { id: "photos-h" }, "Display photos"), h("span", { class: "count" }, p.photos.length)),
           thumbs, picker, stage),
+        h("section", { class: "card", "aria-labelledby": "bday-h" },
+          h("h2", { id: "bday-h" }, "Birthday"), bdayForm),
         h("section", { class: "card", "aria-labelledby": "starters-h" },
           h("h2", { id: "starters-h" }, "Conversation starters"), starters))));
 }
@@ -398,10 +437,12 @@ const MAX_PHOTOS = 3;
 async function renderAdd() {
   const name = h("input", { type: "text", autocomplete: "off", placeholder: "e.g. Lukas Weber" });
   const rel = h("input", { type: "text", autocomplete: "off", placeholder: "e.g. Your Grandson" });
+  const bday = h("input", { type: "date" });
   const isSelf = h("input", { type: "checkbox" });
   const starters = h("textarea", { rows: 3, placeholder: "How is Max doing?\nHow was the football match?" });
   const fName = field("Name", name);
   const fRel = field("Relationship", rel, { hint: "Shown on the glasses as written, e.g. “Your Daughter”." });
+  const fBday = field("Birthday", bday, { optional: true, hint: "Triggers a birthday notification at the start of calls on this date." });
   const fStarters = field("Conversation starters", starters, { optional: true, hint: "One per line." });
 
   // Face photos: camera shots and uploads share one list (max 3).
@@ -445,6 +486,7 @@ async function renderAdd() {
         fd.append("name", name.value);
         fd.append("relationship", rel.value);
         fd.append("is_self", isSelf.checked);
+        if (bday.value) fd.append("birthday", bday.value);
         fd.append("conversation_starters", JSON.stringify(starters.value.split("\n").map((s) => s.trim()).filter(Boolean)));
         for (const f of photos) fd.append("photos", f);
         const p = await api("/profiles", { method: "POST", body: fd });
@@ -452,7 +494,7 @@ async function renderAdd() {
         showEnrolled(p);
       });
     } },
-    step(1, "Who is this?", fName, fRel,
+    step(1, "Who is this?", fName, fRel, fBday,
       h("label", { class: "check" }, isSelf,
         h("span", {}, h("strong", {}, "This is the patient"),
           h("span", { class: "muted" }, "Their own (SELF) profile, so the glasses don't label them in a mirror or on a call.")))),
@@ -534,6 +576,78 @@ function pendingCard(u) {
           api(`/pending-updates/${u.id}/approve`, json({
             display_text: text.value, trigger_keywords: parseKeywords(kw.value) })), "Fact approved"));
       } }, icon("check"), "Approve")));
+}
+
+// --------------------------------------------------------------- calendar
+function daysUntilMonthDay(todayIso, month, day) {
+  const [y, m, d] = todayIso.split("-").map(Number);
+  const base = Date.UTC(y, m - 1, d);
+  let target = Date.UTC(y, month - 1, day);
+  if (target < base) target = Date.UTC(y + 1, month - 1, day);
+  return Math.round((target - base) / 86400000);
+}
+
+function dayBadge(days) {
+  if (days === 0) return h("span", { class: "tag accent" }, "Today");
+  if (days === 1) return h("span", { class: "tag" }, "Tomorrow");
+  return h("span", { class: "tag" }, `In ${days} days`);
+}
+
+async function renderCalendar() {
+  const data = await api("/calendar");
+  const todayLabel = formatBirthday(data.today) || data.today;
+
+  const todayBanners = (data.today_notifications || []).map((n) =>
+    banner("info", icon("sparkle"), n.title, n.message));
+
+  const birthdays = [...(data.birthdays || [])]
+    .map((b) => ({ ...b, days: daysUntilMonthDay(data.today, b.month, b.day) }))
+    .sort((a, b) => a.days - b.days || a.name.localeCompare(b.name));
+
+  const holidays = [...(data.holidays || [])]
+    .map((hol) => ({ ...hol, days: daysUntilMonthDay(data.today, hol.month, hol.day) }))
+    .sort((a, b) => a.days - b.days || a.name.localeCompare(b.name));
+
+  const birthdayList = birthdays.length
+    ? h("ul", { class: "cal-list" }, birthdays.map((b) =>
+        h("li", { class: "cal-item" + (b.days === 0 ? " today" : "") },
+          h("div", { class: "cal-date" },
+            h("span", { class: "cal-day" }, String(b.day)),
+            h("span", { class: "cal-mon" }, MONTHS[b.month - 1] || "")),
+          h("div", { class: "cal-body" },
+            h("div", { class: "cal-title-row" },
+              h("a", { class: "cal-name", href: "#/people/" + b.profile_id }, b.name),
+              dayBadge(b.days)),
+            h("p", { class: "muted small" }, b.relationship),
+            h("p", { class: "cal-msg" }, b.message)))))
+    : h("p", { class: "empty-line" }, "No birthdays set yet. Open a person's profile in People to add their birthday.");
+
+  const holidayList = h("ul", { class: "cal-list" }, holidays.map((hol) =>
+    h("li", { class: "cal-item" + (hol.days === 0 ? " today" : "") },
+      h("div", { class: "cal-date" },
+        h("span", { class: "cal-day" }, String(hol.day)),
+        h("span", { class: "cal-mon" }, MONTHS[hol.month - 1] || "")),
+      h("div", { class: "cal-body" },
+        h("div", { class: "cal-title-row" },
+          h("span", { class: "cal-name" }, hol.name),
+          dayBadge(hol.days)),
+        h("p", { class: "cal-msg" }, hol.message)))));
+
+  view.replaceChildren(
+    pageHeader("Calendar", `Holidays and family birthdays that trigger call reminders · Today is ${todayLabel}`,
+      h("a", { class: "btn", href: "#/people" }, icon("users"), "Manage people")),
+    ...todayBanners,
+    h("div", { class: "cal-grid" },
+      h("section", { class: "card", "aria-labelledby": "cal-bday-h" },
+        h("div", { class: "card-head" },
+          h("h2", { id: "cal-bday-h" }, "Birthdays"),
+          h("span", { class: "count" }, birthdays.length)),
+        birthdayList),
+      h("section", { class: "card", "aria-labelledby": "cal-hol-h" },
+        h("div", { class: "card-head" },
+          h("h2", { id: "cal-hol-h" }, "Holidays"),
+          h("span", { class: "count" }, holidays.length)),
+        holidayList)));
 }
 
 function updateBadge(n) {

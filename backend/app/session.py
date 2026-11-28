@@ -14,7 +14,7 @@ import numpy as np
 
 from fastapi import WebSocket, WebSocketDisconnect
 
-from . import asr, db, extraction, vision
+from . import asr, calendar_events, db, extraction, vision
 
 PROCESSING_MODE = "100% LOCAL (ON-DEVICE)"
 MAX_VIDEO_B64 = 1_500_000
@@ -76,6 +76,9 @@ class Session:
         self.last_asr_text: str | None = None
         self.frames_dropped = 0   # internal counter; not part of the WS contract
         self.last_telemetry = {"vision_latency_ms": None, "faces_detected": 0, "self_filtered": False}
+        self._session_notifications = calendar_events.notifications_for_date(
+            app.state.db, app.state.today_fn()
+        )
 
     async def send(self, payload: dict) -> None:
         async with self.send_lock:
@@ -134,11 +137,19 @@ class Session:
                 "photo_urls": [f"http://localhost:8000/api/photos/{p['id']}" for p in photos],
                 "expires_in_ms": expires_in_ms,
             })
+        elapsed_ms = int((time.monotonic() - self.started) * 1000)
+        remaining_ms = calendar_events.NOTIFICATION_TTL_MS - elapsed_ms
+        notifications = (
+            [{**n, "expires_in_ms": min(n["expires_in_ms"], remaining_ms)} for n in self._session_notifications]
+            if remaining_ms > 0 and self._session_notifications
+            else []
+        )
         t = self.last_telemetry
         return {
             "type": "context_update",
             "active_people": people,
             "mentioned_people": mentioned,
+            "notifications": notifications,
             "telemetry": {
                 "vision_latency_ms": t["vision_latency_ms"],
                 "asr_latency_ms": self.asr_latency_ms,

@@ -86,6 +86,73 @@
       pointer-events: none;
     }
 
+    /* Top-left date notifications (birthdays & holidays, 10s TTL) */
+    .notifications-stack {
+      position: fixed;
+      top: 24px;
+      left: 24px;
+      z-index: 5;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-width: min(440px, 44vw);
+      pointer-events: none;
+    }
+
+    .notification-card {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      padding: 16px 22px;
+      border-radius: 22px;
+      animation: cme-pill-in 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
+      transition:
+        opacity 480ms cubic-bezier(0.22, 1, 0.36, 1),
+        transform 480ms cubic-bezier(0.22, 1, 0.36, 1),
+        filter 480ms cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform, opacity, filter;
+    }
+
+    .notification-card.leaving {
+      opacity: 0;
+      transform: translateY(-8px) scale(0.96);
+      filter: blur(8px);
+    }
+
+    .notification-dot {
+      width: 10px;
+      height: 10px;
+      margin-top: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: #fbbf24;
+      box-shadow: 0 0 12px rgba(251, 191, 36, 0.85);
+      animation: cme-dot-breathe 2.8s ease-in-out infinite;
+    }
+
+    .notification-body {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .notification-eyebrow {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #fcd34d;
+    }
+
+    .notification-msg {
+      font-size: 20px;
+      line-height: 1.32;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: #ffffff;
+    }
+
     /* Top-left fallback identity pills */
     .people-stack {
       position: fixed;
@@ -493,7 +560,7 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .hud-root, .person-pill, .fact-card, .telemetry-drawer, .fact-dot, .glass-sheen::before {
+      .hud-root, .person-pill, .fact-card, .notification-card, .notification-dot, .telemetry-drawer, .fact-dot, .glass-sheen::before {
         animation: none !important;
         transition: opacity 200ms ease !important;
         filter: none !important;
@@ -519,6 +586,9 @@
   const root = document.createElement("div");
   root.className = "hud-root";
   root.setAttribute("aria-live", "polite");
+
+  const notificationsStack = document.createElement("div");
+  notificationsStack.className = "notifications-stack";
 
   const factsStack = document.createElement("div");
   factsStack.className = "facts-stack";
@@ -584,7 +654,7 @@
 
   controlBar.append(gearBtn, endCallBtn);
   controlsWrap.append(telemetryDrawer, controlBar);
-  root.append(factsStack, mentionedStack, asrDebugPill, controlsWrap);
+  root.append(notificationsStack, factsStack, mentionedStack, asrDebugPill, controlsWrap);
   shadow.append(style, root);
 
   const factExpiryTimers = new Map();
@@ -1265,6 +1335,70 @@
     }
   }
 
+  const activeNotifications = new Map(); // id -> { el, timer, removeTimer }
+  const shownNotificationIds = new Set(); // notification ids already shown this session
+
+  function clearNotifications() {
+    for (const entry of activeNotifications.values()) {
+      if (entry.timer) clearTimeout(entry.timer);
+      if (entry.removeTimer) clearTimeout(entry.removeTimer);
+      entry.el.remove();
+    }
+    activeNotifications.clear();
+  }
+
+  function dismissNotification(id) {
+    const entry = activeNotifications.get(id);
+    if (!entry) return;
+    if (entry.timer) clearTimeout(entry.timer);
+    if (entry.removeTimer) clearTimeout(entry.removeTimer);
+    activeNotifications.delete(id);
+    entry.el.classList.add("leaving");
+    entry.removeTimer = setTimeout(() => entry.el.remove(), 480);
+  }
+
+  function renderNotifications(notifications, { force = false } = {}) {
+    const list = (notifications || []).slice(0, 5);
+    for (const n of list) {
+      const id = n.id || `${n.kind || "notice"}:${n.message || ""}`;
+      const ttl = typeof n.expires_in_ms === "number" ? Math.min(10000, n.expires_in_ms) : 10000;
+      if (ttl <= 0) continue;
+      if (!force && shownNotificationIds.has(id)) continue;
+      if (activeNotifications.has(id)) {
+        const old = activeNotifications.get(id);
+        if (old.timer) clearTimeout(old.timer);
+        if (old.removeTimer) clearTimeout(old.removeTimer);
+        old.el.remove();
+        activeNotifications.delete(id);
+      }
+      shownNotificationIds.add(id);
+
+      const card = document.createElement("div");
+      card.className = "notification-card glass glass-sheen";
+
+      const dot = document.createElement("span");
+      dot.className = "notification-dot";
+
+      const body = document.createElement("div");
+      body.className = "notification-body";
+
+      const eyebrow = document.createElement("div");
+      eyebrow.className = "notification-eyebrow";
+      eyebrow.textContent = n.kind === "holiday" ? "Holiday" : "Birthday";
+
+      const msg = document.createElement("div");
+      msg.className = "notification-msg";
+      msg.textContent = n.message || n.title || "";
+
+      body.append(eyebrow, msg);
+      card.append(dot, body);
+      notificationsStack.appendChild(card);
+
+      const timer = setTimeout(() => dismissNotification(id), ttl);
+      activeNotifications.set(id, { el: card, timer, removeTimer: null });
+    }
+  }
+
   function updateTelemetry(telemetry, wsState) {
     if (telemetry) {
       if (telemetry.processing_mode) modeBadge.textContent = telemetry.processing_mode;
@@ -1326,15 +1460,22 @@
     if (message.type === "HUD_SHOW") {
       startCallEndWatch();
       seenProfileIds.clear();
+      shownNotificationIds.clear();
+      clearNotifications();
       root.classList.add("visible");
       updateTelemetry(null, message.wsState || "Connecting...");
     } else if (message.type === "HUD_RESET_SESSION") {
       seenProfileIds.clear();
+      shownNotificationIds.clear();
+      clearNotifications();
       root.classList.add("visible");
       for (const [pid, entry] of activePeopleMap.entries()) {
         seenProfileIds.add(pid);
         schedulePillAutoHide(entry);
       }
+    } else if (message.type === "HUD_SHOW_NOTIFICATION") {
+      root.classList.add("visible");
+      renderNotifications(message.notifications, { force: true });
     } else if (message.type === "HUD_SHOW_PROFILES") {
       root.classList.add("visible");
       for (const [pid, entry] of activePeopleMap.entries()) {
@@ -1347,6 +1488,8 @@
     } else if (message.type === "HUD_HIDE") {
       stopCallEndWatch();
       seenProfileIds.clear();
+      shownNotificationIds.clear();
+      clearNotifications();
       root.classList.remove("visible");
       renderPeople([]);
       renderFacts([]);
@@ -1358,6 +1501,7 @@
         renderPeople(data.active_people, Boolean(message.forceShowPill));
         renderFacts(data.active_people);
         renderMentioned(data.mentioned_people, data.active_people);
+        renderNotifications(data.notifications);
         updateTelemetry(data.telemetry, message.wsState);
       } else {
         updateTelemetry(null, message.wsState);

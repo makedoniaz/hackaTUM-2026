@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
+from . import calendar_events
 from . import photos as photostore
 from . import vision
 from .embedder import NoFaceError, embedding_count, pack_embeddings
@@ -51,6 +52,7 @@ def _profile_dict(conn, row) -> dict:
         "name": row["name"],
         "relationship": row["relationship"],
         "is_self": bool(row["is_self"]),
+        "birthday": row["birthday"],
         "last_spoken": row["last_spoken"],
         "conversation_starters": json.loads(row["conversation_starters"]),
         "embedding_count": embedding_count(row["embeddings"]),
@@ -79,11 +81,16 @@ async def create_profile(
     name: str = Form(...),
     relationship: str = Form(...),
     is_self: bool = Form(False),
+    birthday: str | None = Form(None),
     conversation_starters: str = Form("[]"),
     photos: list[UploadFile] = File(...),
 ):
     if not name.strip() or not relationship.strip():
         raise HTTPException(422, "name and relationship must not be empty")
+    try:
+        clean_birthday = calendar_events.normalize_birthday(birthday)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
     try:
         starters = json.loads(conversation_starters)
         if not isinstance(starters, list) or not all(isinstance(s, str) for s in starters):
@@ -110,13 +117,38 @@ async def create_profile(
     conn = _conn(request)
     with conn:
         conn.execute(
-            "INSERT INTO profiles (id, name, relationship, is_self, conversation_starters, embeddings)"
-            " VALUES (?, ?, ?, ?, ?, ?)",
-            (pid, name.strip(), relationship.strip(), int(is_self), json.dumps(starters),
-             pack_embeddings(vectors)))
+            "INSERT INTO profiles (id, name, relationship, is_self, birthday, conversation_starters, embeddings)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (pid, name.strip(), relationship.strip(), int(is_self), clean_birthday,
+             json.dumps(starters), pack_embeddings(vectors)))
     request.app.state.index = vision.build_index(conn)  # atomic swap of the RAM index
     row = conn.execute("SELECT * FROM profiles WHERE id = ?", (pid,)).fetchone()
     return _profile_dict(conn, row)
+
+
+class ProfilePatch(BaseModel):
+    birthday: str | None = None
+
+
+@router.patch("/profiles/{profile_id}")
+async def update_profile(profile_id: str, body: ProfilePatch, request: Request):
+    try:
+        clean_birthday = calendar_events.normalize_birthday(body.birthday)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    conn = _conn(request)
+    with conn:
+        cur = conn.execute("UPDATE profiles SET birthday = ? WHERE id = ?", (clean_birthday, profile_id))
+    if cur.rowcount == 0:
+        raise HTTPException(404, "Profile not found")
+    row = conn.execute("SELECT * FROM profiles WHERE id = ?", (profile_id,)).fetchone()
+    return _profile_dict(conn, row)
+
+
+@router.get("/calendar")
+async def get_calendar(request: Request):
+    today = request.app.state.today_fn()
+    return calendar_events.calendar_payload(_conn(request), today)
 
 
 @router.delete("/profiles/{profile_id}", status_code=204)

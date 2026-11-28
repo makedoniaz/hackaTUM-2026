@@ -44,6 +44,7 @@ Machine-readable JSON Schema for all WebSocket messages: [`ws_messages.schema.js
 1. **`context_update`** (emitted on state change or periodic telemetry tick)
    - `active_people`: capped at 2–3 entries.
    - `mentioned_people`: optional, capped at 2 entries; populated when a non-SELF enrolled person not currently on camera is mentioned by name in speech (`photo_urls` has up to 6 memory/profile photos, `expires_in_ms` counts down from `7000`).
+   - `notifications`: optional, capped at 5 entries; start-of-session date notifications (matching birthdays and holidays for today). Each item has `{ "id", "kind": "birthday" | "holiday", "title", "message", "expires_in_ms" }` (`expires_in_ms` counts down from `10000`). HUD displays them in the top-left corner and hides them after 10 seconds.
    - `face_box`: optional, nullable `{ "x", "y", "w", "h" }` normalized `0.0–1.0` relative to the captured video frame; HUD anchors the person card beside the face when present.
    - `last_spoken_human` is `null` when the profile's `last_spoken` is null (HUD omits the line).
    - `highlighted_facts`: capped at 2 entries per person; `expires_in_ms` counts down from `15000`. `photo_url` is optional and nullable (`null`/absent = no photo); when set, the HUD fact card shows that image.
@@ -164,6 +165,7 @@ Backend of the caregiver dashboard's **Speech test** view (`#/asr-test`). Runs t
       "name": "Lukas",
       "relationship": "Your Grandson",
       "is_self": false,
+      "birthday": "11-29",
       "last_spoken": "2026-11-24T15:30:00Z",
       "conversation_starters": ["Ask about his new apartment in Berlin"],
       "embedding_count": 2,
@@ -192,10 +194,12 @@ Backend of the caregiver dashboard's **Speech test** view (`#/asr-test`). Runs t
   ```
   Fact `photo_id` and `session_id` are nullable; `source` is `"caregiver" | "post_call"`.
 * `POST /api/profiles` (`multipart/form-data`)
-  * Fields: `name` (str), `relationship` (str), `is_self` (bool, default `false`), `conversation_starters` (JSON array string, optional), `photos` (1–3 image files).
+  * Fields: `name` (str), `relationship` (str), `is_self` (bool, default `false`), `birthday` (`YYYY-MM-DD` or `MM-DD`, optional), `conversation_starters` (JSON array string, optional), `photos` (1–3 image files).
   * Behavior: extracts 512-d embeddings, discards raw images immediately. Returns `400`/`422` if no face is detected in any uploaded photo.
   * Response: `201` created profile object (without raw embeddings).
+* `PATCH /api/profiles/{id}` (`application/json`): `{ "birthday": "YYYY-MM-DD" | "MM-DD" | null }` -> `200` updated profile object (`404` unknown id, `422` invalid date).
 * `DELETE /api/profiles/{id}` -> `204 No Content` (cascades to `facts`, `photos` (rows and files), `links` and `pending_updates`).
+* `GET /api/calendar` -> `200` `{ "today": "YYYY-MM-DD", "holidays": [...], "birthdays": [...], "today_notifications": [...] }`.
 
 ### 2.2a Memory Photos
 Caregiver memory photos are stored on-device as `data/photos/<id>.jpg` (EXIF stripped, longest side <= 1024 px). Face-enrolment photos from `POST /api/profiles` are never stored.

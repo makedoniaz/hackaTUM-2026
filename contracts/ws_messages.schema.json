@@ -93,6 +93,18 @@
         "expires_in_ms": { "type": "integer", "minimum": 0, "maximum": 15000 }
       }
     },
+    "notification": {
+      "type": "object",
+      "required": ["id", "kind", "title", "message", "expires_in_ms"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "kind": { "type": "string", "enum": ["birthday", "holiday"] },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "expires_in_ms": { "type": "integer", "minimum": 0, "maximum": 10000 }
+      }
+    },
     "context_update": {
       "type": "object",
       "required": ["type", "active_people", "telemetry"],
@@ -101,6 +113,7 @@
         "type": { "const": "context_update" },
         "active_people": { "type": "array", "maxItems": 3, "items": { "$ref": "#/$defs/active_person" } },
         "mentioned_people": { "type": "array", "maxItems": 2, "items": { "$ref": "#/$defs/mentioned_person" } },
+        "notifications": { "type": "array", "maxItems": 5, "items": { "$ref": "#/$defs/notification" } },
         "telemetry": {
           "type": "object",
           "required": ["vision_latency_ms", "asr_latency_ms", "processing_mode", "faces_detected", "self_filtered"],

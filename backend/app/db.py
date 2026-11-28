@@ -28,6 +28,9 @@ def init_db(db_path: Path | str) -> sqlite3.Connection:
         Path(db_path).parent.mkdir(parents=True, exist_ok=True)
     conn = connect(db_path)
     conn.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
+    cols = {r["name"] for r in conn.execute("PRAGMA table_info(profiles)")}
+    if "birthday" not in cols:
+        conn.execute("ALTER TABLE profiles ADD COLUMN birthday TEXT")
     conn.commit()
     return conn
 

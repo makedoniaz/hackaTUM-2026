@@ -1,5 +1,6 @@
 import threading
 from contextlib import asynccontextmanager
+from datetime import date
 from pathlib import Path
 
 from fastapi import FastAPI, WebSocket
@@ -23,7 +24,8 @@ def _preload(transcriber) -> None:
 def create_app(db_path: Path | str | None = None, embedder: Embedder | None = None,
                transcriber: asr.Transcriber | None = None,
                extractor: extraction.OllamaExtractor | None = None,
-               photos_dir: Path | str | None = None, preload_asr: bool = False) -> FastAPI:
+               photos_dir: Path | str | None = None, preload_asr: bool = False,
+               today_fn=None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.db = db.init_db(db_path or db.default_db_path())
@@ -45,6 +47,7 @@ def create_app(db_path: Path | str | None = None, embedder: Embedder | None = No
     app.state.extraction = {"status": "idle", "error": None, "running": 0}  # in-memory only
     app.state.extractor = extractor or extraction.OllamaExtractor()
     app.state.tasks = set()  # live background extraction tasks
+    app.state.today_fn = today_fn or date.today
     app.include_router(api.router)
 
     @app.get("/health")

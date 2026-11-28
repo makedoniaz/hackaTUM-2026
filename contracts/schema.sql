@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS profiles (
     name TEXT NOT NULL,                           -- e.g. "Lukas"
     relationship TEXT NOT NULL,                   -- e.g. "Your Grandson" (or "Self" when is_self=1)
     is_self INTEGER NOT NULL DEFAULT 0 CHECK (is_self IN (0, 1)),
+    birthday TEXT,                                -- optional YYYY-MM-DD or MM-DD, nullable
     last_spoken TEXT,                             -- ISO-8601 UTC timestamp, nullable
     conversation_starters TEXT NOT NULL DEFAULT '[]', -- JSON array of strings
     embeddings BLOB NOT NULL DEFAULT x'',         -- n*512 little-endian float32, L2-normalised rows (np.asarray(v,'<f4').tobytes()); empty = none
