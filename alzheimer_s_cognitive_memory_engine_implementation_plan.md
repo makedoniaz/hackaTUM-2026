@@ -1,6 +1,7 @@
 # Project Implementation Plan: Local Cognitive Memory Engine (hackaTUM 2026 — IMC track)
 
 > Revised 2026-11-27 after a design review. Decisions locked in that review are marked **[D]**.
+> Revised 2026-11-28: caregiver memory photos are stored on-device and shown on fact cards (§3, §5, §7). Storage details: `database_implementation_plan.md`.
 > Constraints: **2 people, ~15–16 working hours.**
 
 ## 1. Executive Summary & Positioning
@@ -45,7 +46,9 @@ We are building a **100% local, privacy-first Cognitive Memory Engine** that hel
 |                   \                     /                         |
 |                    [Context State Manager] -> ContextEvent JSON   |
 |                                                                   |
-|  SQLite: profiles (embeddings only), facts, pending_updates       |
+|  SQLite: profiles (+ face embeddings), facts, photos,             |
+|          pending_updates  (embeddings cached in RAM)              |
+|  data/photos/: caregiver memory photos (EXIF-stripped, resized)   |
 |  Post-call (STRETCH): one clean transcription of session PCM      |
 |     -> Ollama llama3.2:3b (JSON schema) -> pending_updates        |
 |     -> PCM + transcript discarded                                 |
@@ -55,7 +58,8 @@ We are building a **100% local, privacy-first Cognitive Memory Engine** that hel
                                   v
 +-------------------------------------------------------------------+
 |        CAREGIVER DASHBOARD (served by FastAPI at /caregiver)      |
-|  - Enrol family members (photos -> embeddings, facts, keywords)   |
+|  - Enrol family members (face photos -> embeddings, facts,        |
+|    keywords, memory photos for fact cards)                        |
 |  - Enrol patient as SELF (ignores the Meet self-view tile)        |
 |  - (stretch) approve / dismiss post-call suggestions              |
 +-------------------------------------------------------------------+
@@ -66,8 +70,11 @@ We are building a **100% local, privacy-first Cognitive Memory Engine** that hel
 ---
 
 ## 3. Privacy & Safety Principles
-1. **Zero-cloud:** all frames and audio stay in RAM on the local machine. Frames are discarded right after inference. **[D]** Session audio is kept in RAM *until the end of the call* (≈58 MB per 30 min) for the post-call pass, then discarded. Nothing raw is ever written to disk.
-2. **Embeddings only:** enrolment photos become 512-d embeddings; raw images are deleted immediately. The UI shows text cards with an initials badge, no photos.
+1. **Zero-cloud:** all frames and audio stay in RAM on the local machine. Frames are discarded right after inference. **[D]** Session audio is kept in RAM *until the end of the call* (≈58 MB per 30 min) for the post-call pass, then discarded. Nothing from the call (frames, audio, transcripts) is ever written to disk.
+2. **Faces as embeddings only; memory photos stay on-device.**
+   * *Face enrolment photos* become 512-d embeddings and are deleted immediately. The engine keeps no face-reference images.
+   * *Memory photos* are photos the caregiver deliberately attaches to a fact or profile (e.g. Max the dog). They are stored locally in `data/photos/` (gitignored), EXIF/GPS-stripped, resized to ≤ 1024 px, never leave the machine, and are deleted with their profile. A fact card shows its memory photo when a keyword triggers it.
+   * The identity pill shows an initials badge, not a photo.
 3. **Opt-in family circle only:** unrecognised faces are ignored — never logged, stored or tracked.
 4. **Never guess a name. [D]** A wrong name is the worst failure for this user. Show a person only if the top match clears the threshold *and* beats the runner-up profile by a margin; otherwise show nothing.
 5. **Caregiver-in-the-loop:** no AI-generated fact is auto-written to a profile; suggestions need explicit caregiver approval.
@@ -85,7 +92,7 @@ We are building a **100% local, privacy-first Cognitive Memory Engine** that hel
 * **Faces:** `insightface>=2.1` (pure-Python wheel, no compiler needed — **do not pin 0.7.3**, which needs MSVC) with `buffalo_sc`. Upgrading to `buffalo_l` is an open decision, revisited only if `buffalo_sc` accuracy is too weak (§10).
 * **Speech:** `faster-whisper`, `base.en`, `compute_type="int8"`, `vad_filter=True`, `hotwords` = keywords of currently active people. Model name is one config value.
 * **Post-call LLM (stretch):** Ollama `llama3.2:3b` with JSON-schema `format`, temperature 0.
-* **Storage:** SQLite (`sqlite3`) + `numpy` cosine similarity in RAM.
+* **Storage:** SQLite (`sqlite3`) as source of truth + `numpy` cosine similarity over an in-RAM embedding index. Memory photos as files in `data/photos/` (Pillow for validation/EXIF strip/resize; new dependency, needs a ticket). Markdown is only generated from the DB (LLM context, optional Obsidian export). See `database_implementation_plan.md`.
 * Adding/pinning these dependencies is done by ticket #1 (AGENTS.md: no deps without a ticket).
 
 ### Frontend Thin Client (Chrome Extension)
@@ -107,8 +114,10 @@ The authoritative versions live in `contracts/` (JSON Schemas + a mock WebSocket
 
 ### 5.1 SQLite schema
 * **`profiles`**: `id` (UUID PK), `name`, `relationship` (e.g. "Your grandson"), `is_self` (bool), `last_spoken` (timestamp), `conversation_starters` (JSON array), `embeddings` (BLOB, normalised 512-d float32 vectors, 1–3 per profile).
-* **`facts`**: `id`, `profile_id` (FK), `trigger_keywords` (JSON array, lowercase, may be multi-word), `display_text`, `category`.
-* **`pending_updates`** (stretch): `id`, `profile_id`, `suggested_fact`, `suggested_keywords`, `status` (`pending` / `approved` / `dismissed`), `created_at`.
+* **`facts`**: `id`, `profile_id` (FK), `trigger_keywords` (JSON array, lowercase, may be multi-word), `display_text`, `category`. *Proposed:* `photo_id` (FK → `photos`, nullable), `source` (`caregiver` / `post_call`), `session_id`.
+* **`photos`** *(proposed)*: `id` (UUID PK, file `data/photos/<id>.jpg`), `profile_id` (FK, cascade), `caption`, `width`, `height`, `created_at`. Memory photos only, never face-enrolment photos.
+* **`pending_updates`** (stretch): `id`, `profile_id`, `suggested_fact`, `suggested_keywords`, `status` (`pending` / `approved` / `dismissed`), `created_at`. *Proposed:* `session_id`, `resolved_at`.
+* *Proposed* items need a `contracts` ticket (`contracts/schema.sql` currently forbids stored photos and stores embeddings as JSON text; BLOB is proposed). Details: `database_implementation_plan.md` §2.
 
 ### 5.2 WebSocket `ws://127.0.0.1:8000/ws/session`
 
@@ -148,10 +157,12 @@ The authoritative versions live in `contracts/` (JSON Schemas + a mock WebSocket
 }
 ```
 MVP shows **one remote person** (plus SELF filtered); the array shape stays so multi-person can come back later.
+*Proposed (contracts ticket):* each `highlighted_facts[]` item gains a nullable `photo_url` (e.g. `"/api/photos/<id>"`).
 
 ### 5.3 REST
-* `GET /api/profiles`, `POST /api/profiles` (multipart: fields + 1–3 photos → embeddings, photos discarded), `DELETE /api/profiles/{id}`
-* `POST /api/profiles/{id}/facts`, `DELETE /api/facts/{id}`
+* `GET /api/profiles`, `POST /api/profiles` (multipart: fields + 1–3 face photos → embeddings, face photos discarded), `DELETE /api/profiles/{id}`
+* `POST /api/profiles/{id}/facts` (*proposed:* optional `photo_id`), `DELETE /api/facts/{id}`
+* *Proposed:* memory photos via `POST /api/profiles/{id}/photos`, `GET /api/photos/{id}`, `DELETE /api/photos/{id}`. Stretch: `GET /api/graph`.
 * Stretch: `GET /api/pending-updates`, `POST /api/pending-updates/{id}/approve`, `POST /api/pending-updates/{id}/dismiss` (approve-with-edit is cut)
 * `GET /caregiver` (dashboard), `GET /demo` (serves the test clip over localhost so it can be tab-captured if ever needed as a pitch fallback)
 * `scripts/seed.py` creates demo profiles/facts before the enrolment UI exists.
@@ -199,7 +210,7 @@ MVP shows **one remote person** (plus SELF filtered); the array shape stays so m
 ## 7. Dementia-First UX Design Guidelines (Dark Smoked Liquid Glass HUD)
 * **Peripheral Spatial Layout (Never Cover the Face):**
   * **Top-Left:** Floating identity pill (`LK` initials badge, `32px` name, relationship + `last_spoken_human`).
-  * **Bottom-Left:** Floating contextual fact card (`20px+` body text) with a subtle warm amber indicator dot when triggered.
+  * **Bottom-Left:** Floating contextual fact card (`20px+` body text) with a subtle warm amber indicator dot when triggered. If the fact has a memory photo, it appears as a rounded thumbnail on the card.
   * **Bottom-Right:** Low-contrast `End Call` pill + subtle gear icon for the "Under the Hood" telemetry toggle (also accessible in the Side Panel).
 * **Translucent Dark Smoked Apple Liquid Glass Recipe (Pure CSS):**
   * More translucent smoked slate tint (`rgba(15, 18, 24, 0.54)`) layered with `linear-gradient(135deg, rgba(255,255,255,0.16), rgba(255,255,255,0.04))` and `backdrop-filter: blur(28px) saturate(180%)`.
@@ -217,7 +228,7 @@ MVP shows **one remote person** (plus SELF filtered); the array shape stays so m
 **Must-have chain, in order:**
 1. Face → person card (seed script provides profiles).
 2. Spoken keyword → fact card.
-3. Minimal enrolment page (name, relationship, photos, facts + keywords, SELF flag).
+3. Minimal enrolment page (name, relationship, face photos, facts + keywords + optional memory photo, SELF flag).
 4. *Stretch:* post-call LLM suggestions + approve/dismiss — only if 1–3 work end to end by hour 10.
 
 **Cut:** multi-person cards (1 remote person + SELF), Zoom and Jitsi, Mac/GPU backend support, approve-with-edit, conversation-starter editing UI (seed them).
@@ -252,7 +263,7 @@ MVP shows **one remote person** (plus SELF filtered); the array shape stays so m
 ## 10. Testing
 * **Replay test (the `Test` command):** `backend/tests/test_replay.py` pushes the recorded clip's frames and PCM through `/ws/session` and asserts: the enrolled person appears within N frames, SELF never appears, an unknown face never produces a card, and the keyword "max" yields the expected fact card.
 * Unit tests for the keyword matcher (word boundaries, multi-word, `'s`, plurals) and the never-guess / anti-flicker state machine.
-* The test clip and its seed profile live in `backend/tests/fixtures/` (team-member consent; no third-party faces). Raw enrolment photos are never committed.
+* The test clip and its seed profile live in `backend/tests/fixtures/` (team-member consent; no third-party faces). No photos (face enrolment or memory photos) are ever committed; `data/` is gitignored.
 
 ## 11. Open decisions (revisit, don't assume)
 * `buffalo_sc` vs `buffalo_l`, and whether to enable the GPU switch — decide at the hour-1.5 / hour-6 checkpoints from measured accuracy and latency.

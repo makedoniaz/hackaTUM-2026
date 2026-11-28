@@ -55,7 +55,7 @@ Remove it after merging: `git worktree remove ../wt-N`.
 - Rebase conflicts in files outside your Scope: stop, abort the rebase, comment on the issue.
 - Do not add dependencies or change lockfiles without a ticket that says so.
 - Do not edit `contracts/` or another team's directory unless the ticket's Scope lists it. Contract changes: comment on the issue so the other team sees it.
-- Never commit secrets, `.env` files, or personal data (see privacy principles in the plan: no raw biometrics/photos).
+- Never commit secrets, `.env` files, or personal data (see privacy principles in the plan). Photos and the DB live only in the gitignored `data/` folder; face photos are never kept at all.
 - Keep commits small and `main` always runnable.
 
 ## Notes for the team
