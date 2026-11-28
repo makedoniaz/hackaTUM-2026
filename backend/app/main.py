@@ -5,13 +5,14 @@ from pathlib import Path
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
 
-from . import db
+from . import api, db
+from .embedder import Embedder, InsightFaceEmbedder
 
 DASHBOARD_DIR = db.REPO_ROOT / "dashboard"
 PROCESSING_MODE = "100% LOCAL (ON-DEVICE)"
 
 
-def create_app(db_path: Path | str | None = None) -> FastAPI:
+def create_app(db_path: Path | str | None = None, embedder: Embedder | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.db = db.init_db(db_path or db.default_db_path())
@@ -19,6 +20,9 @@ def create_app(db_path: Path | str | None = None) -> FastAPI:
         app.state.db.close()
 
     app = FastAPI(title="Cognitive Memory Engine", lifespan=lifespan)
+    app.state.embedder = embedder or InsightFaceEmbedder()  # model loads lazily on first enrolment
+    app.state.extraction = {"status": "idle", "error": None}  # in-memory only; T-8 updates it
+    app.include_router(api.router)
 
     @app.get("/health")
     def health():
