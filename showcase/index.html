@@ -15,7 +15,6 @@
 
   <header class="nav">
     <span class="brand"><svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.6"/><path d="M12 7.6V21M8 11h8M4.5 13.5a7.5 7.5 0 0 0 15 0"/></svg><span data-bind="project.short"></span></span>
-    <button class="btn" type="button" data-open-qr>Scan</button>
   </header>
 
   <main>
@@ -48,25 +47,19 @@
     </section>
 
     <section class="section">
-      <div class="charity reveal">
-        <img class="charity-photo" src="assets/imc-room-to-read.jpg" width="1400" height="933" loading="lazy"
+      <div class="sponsor reveal">
+        <img class="sponsor-photo" src="assets/imc-room-to-read.jpg" width="1400" height="933" loading="lazy"
              alt="An IMC volunteer reading with two pupils in a Room to Read classroom." />
         <div>
           <h2>Sponsored by IMC.</h2>
-          <p>Anchor stays free for every family. IMC also gives back: it has pledged $30 million to Room to Read
-            through 2028, helping nearly 5.7 million children in Africa and India learn to read.</p>
+          <p>IMC's foundations fund health and education programmes worldwide.</p>
         </div>
       </div>
     </section>
 
     <section class="section">
-      <div class="closing reveal">
-        <div>
-          <h2>Team</h2>
-          <div class="team" data-render="team"></div>
-        </div>
-        <button class="qr-frame" type="button" data-open-qr aria-label="Show QR code full screen"><span data-qr></span></button>
-      </div>
+      <h2 class="reveal">Team</h2>
+      <div class="team reveal" data-render="team"></div>
     </section>
   </main>
 
@@ -75,12 +68,6 @@
     <span>Photo: <a href="https://commons.wikimedia.org/wiki/File:Older_woman_enjoying_a_video_call_at_home_while_smiling_and_expressing_gratitude.jpg" target="_blank" rel="noopener">Shixart1985</a>, <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener">CC BY 2.0</a> · Classroom photo: <a href="https://imc.com/eu/foundation/" target="_blank" rel="noopener">IMC</a></span>
   </footer>
 
-  <div class="modal" data-qr-modal hidden>
-    <div class="modal-inner">
-      <div class="qr-frame qr-frame-lg" data-qr></div>
-      <button class="btn" type="button" data-close>Close</button>
-    </div>
-  </div>
   <div class="modal" data-shot-modal hidden>
     <div class="modal-inner">
       <img class="shot-lg" src="assets/call-demo.jpg" alt="" />
@@ -89,7 +76,6 @@
   </div>
 
   <script src="content.js"></script>
-  <script src="qr.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

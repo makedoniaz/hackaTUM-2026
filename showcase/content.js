@@ -8,11 +8,8 @@ window.SITE = {
     repo: "https://github.com/makedoniaz/hackaTUM-2026",
   },
 
-  // URL encoded in the QR code. Empty = the address of the page itself (correct once hosted).
-  qrUrl: "",
-
   team: [
-    // photo optional (square crop, e.g. 256x256); role is one short line under the name
+    // photo optional (4:5 portrait, e.g. 480x600); role is one short line under the name
     { name: "Jafar", photo: "assets/members/jafar.jpg", role: "Research Assistant at TUM · Machine Learning" },
     { name: "Timur", photo: "assets/members/timur.jpg", role: "M.Sc. student at TUM · Deep Learning" },
   ],

@@ -20,33 +20,20 @@
 
   // team
   $('[data-render="team"]').innerHTML = S.team
-    .map((m) => `<div class="member"><div class="member-photo">${m.photo ? `<img src="${esc(m.photo)}" alt="" />` : esc(m.name[0])}</div>` +
-      `<div><div class="member-name">${esc(m.name)}</div>${m.role ? `<div class="member-role">${esc(m.role)}</div>` : ""}</div></div>`)
+    .map((m) => `<figure class="member"><div class="member-photo">${m.photo ? `<img src="${esc(m.photo)}" alt="Photo of ${esc(m.name)}" />` : esc(m.name[0])}</div>` +
+      `<figcaption><div class="member-name">${esc(m.name)}</div>${m.role ? `<div class="member-role">${esc(m.role)}</div>` : ""}</figcaption></figure>`)
     .join("");
 
-  // QR: the page's own address once hosted, otherwise the configured fallback
-  const isWeb = /^https?:$/.test(location.protocol);
-  const qrUrl = S.qrUrl || (isWeb ? location.href.split("#")[0] : S.project.repo);
-  try {
-    const svg = QR.toSVG(qrUrl, { quiet: 2 });
-    $$("[data-qr]").forEach((el) => (el.innerHTML = svg));
-  } catch {
-    $$("[data-qr]").forEach((el) => (el.textContent = "Link too long for QR"));
-  }
-
-  // modals: full-screen QR and the enlarged screenshot
-  const qrModal = $("[data-qr-modal]"), shotModal = $("[data-shot-modal]");
+  // modal: the enlarged screenshot
+  const shotModal = $("[data-shot-modal]");
   const open = (m) => { m.hidden = false; $("[data-close]", m).focus(); };
-  const closeAll = () => { qrModal.hidden = true; shotModal.hidden = true; };
-  $$("[data-open-qr]").forEach((b) => b.addEventListener("click", () => open(qrModal)));
+  const closeAll = () => { shotModal.hidden = true; };
   $("[data-open-shot]").addEventListener("click", () => open(shotModal));
   $$("[data-close]").forEach((b) => b.addEventListener("click", closeAll));
   $$(".modal").forEach((m) => m.addEventListener("click", (e) => { if (e.target === m || e.target.classList.contains("modal-inner")) closeAll(); }));
   addEventListener("keydown", (e) => {
     if (e.key === "Escape") closeAll();
-    if (e.key.toLowerCase() === "q" && !e.metaKey && !e.ctrlKey) qrModal.hidden ? open(qrModal) : closeAll();
   });
-  if (location.hash === "#qr") open(qrModal);
 
   // reveal on scroll
   const io = new IntersectionObserver((entries) => entries.forEach((en) => {

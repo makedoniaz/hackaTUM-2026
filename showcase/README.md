@@ -2,8 +2,8 @@
 
 A minimal one-page showcase of the project as a non-profit (charity) product: a real screenshot of the
 extension HUD on a call, what it does, a logo carousel of the organisations we are reaching out to, the
-team, and a QR code that opens the page. Static HTML/CSS/JS, no build step, no dependencies, no third-party
-requests (no web fonts, CDN or analytics). The QR code is generated in the browser by `qr.js`.
+sponsor (IMC) and the team. Static HTML/CSS/JS, no build step, no dependencies, no third-party
+requests (no web fonts, CDN or analytics).
 Design rule: no small print. Body text is 18px or larger; only the footer is smaller.
 
 ## Edit
@@ -21,14 +21,16 @@ Public page: no emails, phone numbers or private details. Listing an organisatio
 "Meta" is only mentioned as a target platform (footer: not affiliated).
 
 ## Look
-Dark page with a white frosted-glass accent: cards and buttons use the same glass recipe as the HUD's `.glass`
-(`extension/hud.js`), kept in the `--glass-*` variables in `styles.css`. No yellow/amber.
+Dark page with a white frosted-glass accent: the hero call frame and buttons use the same glass recipe as the
+HUD's `.glass` (`extension/hud.js`), kept in the `--glass-*` variables in `styles.css`. No yellow/amber.
+The sponsor and team sections sit directly on the page (no card).
 
-## Sponsor card and team photos
-The sponsor card says the project is sponsored by IMC. Its fact (IMC pledged $30M to Room to Read through 2028,
-~5.7M children in Africa and India) is from [Room to Read](https://roomtoread.org/the-latest/imc-annual-trading-gaming-day-benefits-room-to-read).
-The photo `assets/imc-room-to-read.jpg` is from [IMC's foundation page](https://imc.com/eu/foundation/), resized,
-credited in the footer. Team photos are 256x256 square crops in `assets/members/<name>.jpg`.
+## Sponsor and team photos
+The sponsor section says the project is sponsored by IMC, with one line about IMC's giving ("health and education
+programmes", per IMC's own foundation pages; no public IMC link to dementia was found, so none is claimed).
+The photo `assets/imc-room-to-read.jpg` is from [IMC's foundation page](https://imc.com/eu/foundation/) (a Room to
+Read classroom), resized, credited in the footer. Team photos are 480x600 (4:5) portrait crops in
+`assets/members/<name>.jpg`.
 
 ## Hero screenshot (`assets/call-demo.jpg`)
 A real render of `extension/hud.js` over a mock call. `tools/call-mock.html` loads the HUD with a stubbed
@@ -72,12 +74,7 @@ Add `:full` to a name (e.g. `lukas:full`) to include the fact cards.
 cd showcase
 ../backend/.venv/Scripts/python -m http.server 8010 --bind 127.0.0.1
 ```
-Open http://127.0.0.1:8010. (Opening `index.html` directly also works; the QR then points to `project.repo`.)
-
-## QR code
-By default the QR encodes the page's own address, so it is correct wherever the site is hosted.
-To pin a URL (e.g. when presenting from a laptop), set `qrUrl` in `content.js`.
-Full-screen QR for the booth or a slide: press **Q**, click **Scan**, or open `index.html#qr`.
+Open http://127.0.0.1:8010. (Opening `index.html` directly also works.)
 
 ## Deploy
 Any static host works (GitHub Pages, Netlify, Vercel): upload the `showcase/` folder as is
