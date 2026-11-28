@@ -401,7 +401,7 @@ async function renderProfile(id) {
         await reload();
       });
     } },
-    field("Birthday", bdayInput, { optional: true, hint: "Shows a reminder in the top-left corner at the start of calls on this day." }),
+    field("Birthday", bdayInput, { optional: true, hint: "Shows a reminder in the top-left corner when they appear on screen on this day." }),
     h("div", { class: "row-actions" }, saveBdayBtn, clearBdayBtn));
 
   view.replaceChildren(
@@ -442,7 +442,7 @@ async function renderAdd() {
   const starters = h("textarea", { rows: 3, placeholder: "How is Max doing?\nHow was the football match?" });
   const fName = field("Name", name);
   const fRel = field("Relationship", rel, { hint: "Shown on the glasses as written, e.g. “Your Daughter”." });
-  const fBday = field("Birthday", bday, { optional: true, hint: "Triggers a birthday notification at the start of calls on this date." });
+  const fBday = field("Birthday", bday, { optional: true, hint: "Triggers a birthday notification when they appear on screen on this date." });
   const fStarters = field("Conversation starters", starters, { optional: true, hint: "One per line." });
 
   // Face photos: camera shots and uploads share one list (max 3).

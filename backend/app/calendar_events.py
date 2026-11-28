@@ -119,9 +119,9 @@ def birthday_message(name: str, relationship: str | None = None) -> str:
     return f"{name} has a birthday! Don't forget to congratulate {_pronoun_for(relationship)}"
 
 
-def notifications_for_date(conn, today: date) -> list[dict]:
-    """Return start-of-session notifications (birthdays + holidays) for `today`."""
-    out: list[dict] = []
+def birthday_notifications_by_profile(conn, today: date) -> dict[str, dict]:
+    """Return {profile_id: notification} for non-SELF profiles whose birthday is `today`."""
+    out: dict[str, dict] = {}
     rows = conn.execute(
         "SELECT id, name, relationship, birthday FROM profiles"
         " WHERE is_self = 0 AND birthday IS NOT NULL ORDER BY name, id"
@@ -129,22 +129,35 @@ def notifications_for_date(conn, today: date) -> list[dict]:
     for row in rows:
         md = parse_month_day(row["birthday"])
         if md == (today.month, today.day):
-            out.append({
+            out[row["id"]] = {
                 "id": f"birthday:{row['id']}",
                 "kind": "birthday",
                 "title": f"{row['name']}'s Birthday",
                 "message": birthday_message(row["name"], row["relationship"]),
                 "expires_in_ms": NOTIFICATION_TTL_MS,
-            })
-    for h in holidays_for_year(today.year):
-        if (h["month"], h["day"]) == (today.month, today.day):
-            out.append({
-                "id": f"holiday:{h['slug']}",
-                "kind": "holiday",
-                "title": h["name"],
-                "message": h["message"],
-                "expires_in_ms": NOTIFICATION_TTL_MS,
-            })
+            }
+    return out
+
+
+def holiday_notifications_for_date(today: date) -> list[dict]:
+    """Return holiday notifications matching `today`."""
+    return [
+        {
+            "id": f"holiday:{h['slug']}",
+            "kind": "holiday",
+            "title": h["name"],
+            "message": h["message"],
+            "expires_in_ms": NOTIFICATION_TTL_MS,
+        }
+        for h in holidays_for_year(today.year)
+        if (h["month"], h["day"]) == (today.month, today.day)
+    ]
+
+
+def notifications_for_date(conn, today: date) -> list[dict]:
+    """Return all notifications (birthdays + holidays) for `today`."""
+    out = list(birthday_notifications_by_profile(conn, today).values())
+    out.extend(holiday_notifications_for_date(today))
     return out[:5]
 
 

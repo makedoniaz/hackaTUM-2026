@@ -44,7 +44,7 @@ Machine-readable JSON Schema for all WebSocket messages: [`ws_messages.schema.js
 1. **`context_update`** (emitted on state change or periodic telemetry tick)
    - `active_people`: capped at 2–3 entries.
    - `mentioned_people`: optional, capped at 2 entries; populated when a non-SELF enrolled person not currently on camera is mentioned by name in speech (`photo_urls` has up to 6 memory/profile photos, `expires_in_ms` counts down from `7000`).
-   - `notifications`: optional, capped at 5 entries; start-of-session date notifications (matching birthdays and holidays for today). Each item has `{ "id", "kind": "birthday" | "holiday", "title", "message", "expires_in_ms" }` (`expires_in_ms` counts down from `10000`). HUD displays them in the top-left corner and hides them after 10 seconds.
+   - `notifications`: optional, capped at 5 entries; date notifications (holiday notifications fire at session start; birthday notifications fire when that person appears on screen). Each item has `{ "id", "kind": "birthday" | "holiday", "title", "message", "expires_in_ms" }` (`expires_in_ms` counts down from `10000`). HUD displays them in the top-left corner and hides them after 10 seconds.
    - `face_box`: optional, nullable `{ "x", "y", "w", "h" }` normalized `0.0–1.0` relative to the captured video frame; HUD anchors the person card beside the face when present.
    - `last_spoken_human` is `null` when the profile's `last_spoken` is null (HUD omits the line).
    - `highlighted_facts`: capped at 2 entries per person; `expires_in_ms` counts down from `15000`. `photo_url` is optional and nullable (`null`/absent = no photo); when set, the HUD fact card shows that image.

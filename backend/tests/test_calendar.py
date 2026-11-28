@@ -1,3 +1,4 @@
+import base64
 import hashlib
 import sqlite3
 from datetime import date
@@ -17,7 +18,9 @@ class FakeEmbedder:
         return normalize(np.random.default_rng(seed).normal(size=512))
 
     def detect_embeddings(self, data: bytes):
-        return []
+        if data == b"empty":
+            return []
+        return [self.embed(data)]
 
 
 def _enroll(client, name="Timur", relationship="Your Grandson", **extra):
@@ -81,8 +84,8 @@ def test_profile_birthday_create_patch_and_calendar(tmp_path):
         assert client.patch("/api/profiles/missing", json={"birthday": "11-29"}).status_code == 404
 
 
-def test_ws_session_emits_birthday_and_holiday_notifications(tmp_path):
-    # Birthday on Nov 29
+def test_ws_session_emits_birthday_only_when_person_on_screen_and_holiday_at_start(tmp_path):
+    # Birthday on Nov 29: must NOT appear until Timur is recognized on screen
     app_bday = create_app(
         ":memory:",
         embedder=FakeEmbedder(),
@@ -91,9 +94,26 @@ def test_ws_session_emits_birthday_and_holiday_notifications(tmp_path):
     )
     with TestClient(app_bday) as client:
         _enroll(client, name="Timur", relationship="Your Grandson", birthday="11-29")
+        _enroll(client, name="Laura", relationship="Your Granddaughter")
         _enroll(client, name="Patient", relationship="Self", is_self="true", birthday="11-29")
+        empty_b64 = base64.b64encode(b"empty").decode()
+        laura_b64 = base64.b64encode(b"img-Laura").decode()
+        timur_b64 = base64.b64encode(b"img-Timur").decode()
+
         with client.websocket_connect("/ws/session") as ws:
-            ws.send_json({"type": "video_frame", "timestamp_ms": 1, "data_b64": "AA=="})
+            # Nobody on screen -> no birthday notification
+            ws.send_json({"type": "video_frame", "timestamp_ms": 1, "data_b64": empty_b64})
+            assert ws.receive_json()["notifications"] == []
+
+            # Another person (Laura) appears on screen -> still no Timur birthday notification
+            for ts in (2, 3):
+                ws.send_json({"type": "video_frame", "timestamp_ms": ts, "data_b64": laura_b64})
+                assert ws.receive_json()["notifications"] == []
+
+            # Timur appears on screen (enters after 2 consecutive frames) -> birthday notification fires
+            ws.send_json({"type": "video_frame", "timestamp_ms": 4, "data_b64": timur_b64})
+            assert ws.receive_json()["notifications"] == []
+            ws.send_json({"type": "video_frame", "timestamp_ms": 5, "data_b64": timur_b64})
             msg = ws.receive_json()
             assert msg["type"] == "context_update"
             notifs = msg["notifications"]
@@ -102,7 +122,7 @@ def test_ws_session_emits_birthday_and_holiday_notifications(tmp_path):
             assert notifs[0]["message"] == "Timur has a birthday! Don't forget to congratulate him"
             assert 0 < notifs[0]["expires_in_ms"] <= 10000
 
-    # Christmas on Dec 25
+    # Christmas on Dec 25: holiday fires right at session start even with no face on screen
     app_xmas = create_app(
         ":memory:",
         embedder=FakeEmbedder(),
@@ -110,8 +130,9 @@ def test_ws_session_emits_birthday_and_holiday_notifications(tmp_path):
         today_fn=lambda: date(2026, 12, 25),
     )
     with TestClient(app_xmas) as client:
+        empty_b64 = base64.b64encode(b"empty").decode()
         with client.websocket_connect("/ws/session") as ws:
-            ws.send_json({"type": "video_frame", "timestamp_ms": 1, "data_b64": "AA=="})
+            ws.send_json({"type": "video_frame", "timestamp_ms": 1, "data_b64": empty_b64})
             msg = ws.receive_json()
             assert msg["type"] == "context_update"
             assert any(

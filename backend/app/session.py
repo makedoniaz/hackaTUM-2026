@@ -76,9 +76,10 @@ class Session:
         self.last_asr_text: str | None = None
         self.frames_dropped = 0   # internal counter; not part of the WS contract
         self.last_telemetry = {"vision_latency_ms": None, "faces_detected": 0, "self_filtered": False}
-        self._session_notifications = calendar_events.notifications_for_date(
-            app.state.db, app.state.today_fn()
-        )
+        today = app.state.today_fn()
+        self._holiday_notifications = calendar_events.holiday_notifications_for_date(today)
+        self._birthday_by_profile = calendar_events.birthday_notifications_by_profile(app.state.db, today)
+        self._birthday_triggered_at: dict[str, float] = {}
 
     async def send(self, payload: dict) -> None:
         async with self.send_lock:
@@ -137,13 +138,21 @@ class Session:
                 "photo_urls": [f"http://localhost:8000/api/photos/{p['id']}" for p in photos],
                 "expires_in_ms": expires_in_ms,
             })
-        elapsed_ms = int((time.monotonic() - self.started) * 1000)
-        remaining_ms = calendar_events.NOTIFICATION_TTL_MS - elapsed_ms
-        notifications = (
-            [{**n, "expires_in_ms": min(n["expires_in_ms"], remaining_ms)} for n in self._session_notifications]
-            if remaining_ms > 0 and self._session_notifications
-            else []
-        )
+        now_mono = time.monotonic()
+        notifications = []
+        holiday_rem = calendar_events.NOTIFICATION_TTL_MS - int((now_mono - self.started) * 1000)
+        if holiday_rem > 0:
+            for n in self._holiday_notifications:
+                notifications.append({**n, "expires_in_ms": min(n["expires_in_ms"], holiday_rem)})
+        for pid in self.tracker.active:
+            if pid in self._birthday_by_profile and pid not in self._birthday_triggered_at:
+                self._birthday_triggered_at[pid] = now_mono
+        for pid, triggered_at in self._birthday_triggered_at.items():
+            bday_rem = calendar_events.NOTIFICATION_TTL_MS - int((now_mono - triggered_at) * 1000)
+            if bday_rem > 0:
+                n = self._birthday_by_profile[pid]
+                notifications.append({**n, "expires_in_ms": min(n["expires_in_ms"], bday_rem)})
+        notifications = notifications[:5]
         t = self.last_telemetry
         return {
             "type": "context_update",
