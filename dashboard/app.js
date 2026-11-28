@@ -20,9 +20,12 @@ function h(tag, attrs, ...kids) {
 const ICONS = {
   alert: '<circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>',
   arrowLeft: '<path d="M19 12H5M12 19l-7-7 7-7"/>',
+  arrowRight: '<path d="M5 12h14M12 5l7 7-7 7"/>',
   calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
   camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
+  chevronLeft: '<path d="m15 18-6-6 6-6"/>',
+  chevronRight: '<path d="m9 18 6-6-6-6"/>',
   clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
   inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
   lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
@@ -188,6 +191,7 @@ function cameraWidget(onCapture, { guide } = {}, ...extra) {
   const open = h("button", { type: "button", class: "btn", onclick: () => start() }, icon("camera"), "Take photo");
   const idle = h("div", { class: "row-actions" }, open, ...extra);
   box.append(idle);
+  box.close = () => { stopCamera(); box.replaceChildren(idle); };   // lets the caller shut the camera (e.g. wizard step change)
 
   async function start() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia)
@@ -200,7 +204,7 @@ function cameraWidget(onCapture, { guide } = {}, ...extra) {
     }
     const video = h("video", { autoplay: true, playsinline: true, muted: true, "aria-label": "Camera preview" });
     video.srcObject = cameraStream;
-    const close = () => { stopCamera(); box.replaceChildren(idle); open.focus(); };
+    const close = () => { box.close(); open.focus(); };
     const snap = h("button", { type: "button", class: "btn primary", onclick: () => {
       if (!video.videoWidth) return toast("Camera is still starting, try again", true);
       const canvas = document.createElement("canvas");
@@ -469,18 +473,64 @@ async function renderAdd() {
   drawSlots();
   const picker = cameraWidget((f) => addPhotos([f]), { guide: true }, filePicker("Upload photos", addPhotos, true));
 
-  const step = (n, title, ...body) => h("fieldset", { class: "step" },
-    h("legend", {}, h("span", { class: "step-n", "aria-hidden": "true" }, n), title),
-    h("div", { class: "step-body" }, body));
+  // Wizard: one step visible at a time. Each step validates before moving on; Enter in a text field means "Next".
+  const steps = [
+    { title: "Who is this?",
+      body: [fName, fRel, fBday,
+        h("label", { class: "check" }, isSelf,
+          h("span", {}, h("strong", {}, "This is the patient"),
+            h("span", { class: "muted" }, "Their own (SELF) profile, so the glasses don't label them in a mirror or on a call.")))],
+      validate() {
+        const invalid = [];
+        if (!name.value.trim()) { fName.setError("Enter a name."); invalid.push(name); }
+        if (!rel.value.trim()) { fRel.setError("Enter how they're related, e.g. “Your Daughter”."); invalid.push(rel); }
+        return invalid[0];
+      } },
+    { title: "Face photos",
+      body: [h("p", { class: "step-desc" }, "1 to 3 clear, front-facing photos in good light.", counter),
+        picker, slots, photoErr,
+        h("p", { class: "muted small note" }, icon("lock"), "Photos become face embeddings, then are discarded.")],
+      validate() {
+        if (photos.length) return null;
+        setPhotoErr("Add at least one face photo.");
+        return picker.querySelector("button");
+      } },
+    { title: "Conversation starters", body: [fStarters], validate: () => null },
+  ];
+  const last = steps.length - 1;
+  let current = 0;
 
-  const submit = h("button", { type: "submit", class: "btn primary lg" }, "Enrol person");
-  const form = h("form", { class: "card form-card", novalidate: true, onsubmit: (e) => {
+  const progress = h("ol", { class: "wizard-progress" }, steps.map((s, i) =>
+    h("li", {}, h("span", { class: "wizard-dot", "aria-hidden": "true" }, String(i + 1)), h("span", { class: "wizard-label" }, s.title))));
+  const panels = steps.map((s, i) => h("fieldset", { class: "step", hidden: i !== 0 },
+    h("legend", { tabindex: "-1" },
+      h("span", { class: "sr-only" }, `Step ${i + 1} of ${steps.length}: `), s.title),
+    h("div", { class: "step-body" }, s.body)));
+
+  const back = h("button", { type: "button", class: "btn ghost", onclick: () => go(current - 1) }, icon("arrowLeft"), "Back");
+  const submit = h("button", { type: "submit", class: "btn primary lg" });
+  function go(i, focus = true) {
+    if (current === 1 && i !== 1) picker.close();   // don't leave the camera running on a hidden step
+    current = i;
+    panels.forEach((p, n) => { p.hidden = n !== i; });
+    [...progress.children].forEach((li, n) => {
+      li.classList.toggle("done", n < i);
+      n === i ? li.setAttribute("aria-current", "step") : li.removeAttribute("aria-current");
+    });
+    back.hidden = i === 0;
+    submit.replaceChildren(...(i === last ? ["Enrol person"] : ["Next", icon("arrowRight")]));
+    if (focus) {
+      const first = panels[i].querySelector("input:not([type=checkbox]), textarea");
+      (first || panels[i].querySelector("legend")).focus({ preventScroll: true });
+      if (form.getBoundingClientRect().top < 0) form.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
+
+  const form = h("form", { class: "card form-card wizard", novalidate: true, onsubmit: (e) => {
       e.preventDefault();
-      const invalid = [];
-      if (!name.value.trim()) { fName.setError("Enter a name."); invalid.push(name); }
-      if (!rel.value.trim()) { fRel.setError("Enter how they're related, e.g. “Your Daughter”."); invalid.push(rel); }
-      if (!photos.length) { setPhotoErr("Add at least one face photo."); invalid.push(picker.querySelector("button")); }
-      if (invalid.length) return invalid[0].focus();
+      const invalid = steps[current].validate();
+      if (invalid) return invalid.focus();
+      if (current < last) return go(current + 1);
       guard(submit, async () => {
         const fd = new FormData();
         fd.append("name", name.value);
@@ -494,17 +544,9 @@ async function renderAdd() {
         showEnrolled(p);
       });
     } },
-    step(1, "Who is this?", fName, fRel, fBday,
-      h("label", { class: "check" }, isSelf,
-        h("span", {}, h("strong", {}, "This is the patient"),
-          h("span", { class: "muted" }, "Their own (SELF) profile, so the glasses don't label them in a mirror or on a call.")))),
-    step(2, "Face photos",
-      h("p", { class: "step-desc" }, "1 to 3 clear, front-facing photos in good light.", counter),
-      picker, slots, photoErr),
-    step(3, "Conversation starters", fStarters),
-    h("div", { class: "form-foot" },
-      h("p", { class: "muted small note" }, icon("lock"), "Photos become face embeddings, then are discarded."),
-      submit));
+    progress, ...panels,
+    h("div", { class: "form-foot" }, back, submit));
+  go(0, false);
 
   view.replaceChildren(pageHeader("Add person", "Enrol someone so the glasses can recognise them."), form);
 }
@@ -593,6 +635,29 @@ function dayBadge(days) {
   return h("span", { class: "tag" }, `In ${days} days`);
 }
 
+// A .cal-list showing PAGE_SIZE items at a time with Previous/Next. No controls when everything fits on one page.
+const PAGE_SIZE = 5;
+function pagedList(items, label, renderItem) {
+  const list = h("ul", { class: "cal-list" });
+  const pages = Math.ceil(items.length / PAGE_SIZE);
+  if (pages <= 1) { list.append(...items.map(renderItem)); return list; }
+  const status = h("span", { class: "pager-status", "aria-live": "polite" });
+  const prev = h("button", { type: "button", class: "btn pager-btn", "aria-label": `Previous ${label}`, onclick: () => show(page - 1, prev) }, icon("chevronLeft"));
+  const next = h("button", { type: "button", class: "btn pager-btn", "aria-label": `Next ${label}`, onclick: () => show(page + 1, next) }, icon("chevronRight"));
+  let page = 0;
+  function show(p, clicked) {
+    page = p;
+    const from = p * PAGE_SIZE;
+    list.replaceChildren(...items.slice(from, from + PAGE_SIZE).map(renderItem));
+    status.textContent = `${from + 1}–${Math.min(from + PAGE_SIZE, items.length)} of ${items.length}`;
+    prev.disabled = p === 0;
+    next.disabled = p === pages - 1;
+    if (clicked && clicked.disabled) (clicked === prev ? next : prev).focus();   // keep focus when we hit an end
+  }
+  show(0);
+  return h("div", { class: "paged" }, list, h("div", { class: "pager" }, prev, status, next));
+}
+
 async function renderCalendar() {
   const data = await api("/calendar");
   const todayLabel = formatBirthday(data.today) || data.today;
@@ -609,7 +674,7 @@ async function renderCalendar() {
     .sort((a, b) => a.days - b.days || a.name.localeCompare(b.name));
 
   const birthdayList = birthdays.length
-    ? h("ul", { class: "cal-list" }, birthdays.map((b) =>
+    ? pagedList(birthdays, "birthdays", (b) =>
         h("li", { class: "cal-item" + (b.days === 0 ? " today" : "") },
           h("div", { class: "cal-date" },
             h("span", { class: "cal-day" }, String(b.day)),
@@ -619,10 +684,10 @@ async function renderCalendar() {
               h("a", { class: "cal-name", href: "#/people/" + b.profile_id }, b.name),
               dayBadge(b.days)),
             h("p", { class: "muted small" }, b.relationship),
-            h("p", { class: "cal-msg" }, b.message)))))
+            h("p", { class: "cal-msg" }, b.message))))
     : h("p", { class: "empty-line" }, "No birthdays set yet. Open a person's profile in People to add their birthday.");
 
-  const holidayList = h("ul", { class: "cal-list" }, holidays.map((hol) =>
+  const holidayList = pagedList(holidays, "holidays", (hol) =>
     h("li", { class: "cal-item" + (hol.days === 0 ? " today" : "") },
       h("div", { class: "cal-date" },
         h("span", { class: "cal-day" }, String(hol.day)),
@@ -631,7 +696,7 @@ async function renderCalendar() {
         h("div", { class: "cal-title-row" },
           h("span", { class: "cal-name" }, hol.name),
           dayBadge(hol.days)),
-        h("p", { class: "cal-msg" }, hol.message)))));
+        h("p", { class: "cal-msg" }, hol.message))));
 
   view.replaceChildren(
     pageHeader("Calendar", `Holidays and family birthdays that trigger call reminders · Today is ${todayLabel}`,
