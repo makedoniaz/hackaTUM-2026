@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from . import photos as photostore
+from . import vision
 from .embedder import NoFaceError, embedding_count, pack_embeddings
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
@@ -113,6 +114,7 @@ async def create_profile(
             " VALUES (?, ?, ?, ?, ?, ?)",
             (pid, name.strip(), relationship.strip(), int(is_self), json.dumps(starters),
              pack_embeddings(vectors)))
+    request.app.state.index = vision.build_index(conn)  # atomic swap of the RAM index
     row = conn.execute("SELECT * FROM profiles WHERE id = ?", (pid,)).fetchone()
     return _profile_dict(conn, row)
 
@@ -126,6 +128,7 @@ async def delete_profile(profile_id: str, request: Request):
         cur = conn.execute("DELETE FROM profiles WHERE id = ?", (profile_id,))
     if cur.rowcount == 0:
         raise HTTPException(404, "Profile not found")
+    request.app.state.index = vision.build_index(conn)
     photostore.remove_photo_files(request.app.state.photos_dir, photo_ids)
     return Response(status_code=204)
 

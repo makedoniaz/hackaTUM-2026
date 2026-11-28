@@ -22,6 +22,9 @@ class Embedder(Protocol):
     def embed(self, image_bytes: bytes) -> np.ndarray:
         """Return one L2-normalised float32 vector of shape (512,). Raises NoFaceError."""
 
+    def detect_embeddings(self, image_bytes: bytes) -> list[np.ndarray]:
+        """All faces in a live frame as normalised vectors; [] if undecodable or none found."""
+
 
 def select_providers(available: list[str]) -> list[str]:
     chosen = [p for p in PROVIDER_PREFERENCE if p in available]
@@ -68,6 +71,20 @@ class InsightFaceEmbedder:
         # Several faces: use the largest one (the enrolee should fill the frame).
         face = max(faces, key=lambda f: (f.bbox[2] - f.bbox[0]) * (f.bbox[3] - f.bbox[1]))
         return normalize(face.embedding)
+
+    def detect_embeddings(self, image_bytes: bytes) -> list[np.ndarray]:
+        import cv2
+
+        img = cv2.imdecode(np.frombuffer(image_bytes, np.uint8), cv2.IMREAD_COLOR)
+        if img is None:
+            return []   # undecodable frame: skip without loading the model
+        out = []
+        for f in self._load().get(img):
+            try:
+                out.append(normalize(f.embedding))
+            except NoFaceError:
+                continue
+        return out
 
 
 def pack_embeddings(vectors: list[np.ndarray]) -> bytes:
