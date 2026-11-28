@@ -6,16 +6,18 @@ import base64
 import binascii
 import json
 import time
+import uuid
 
 import numpy as np
 
 from fastapi import WebSocket, WebSocketDisconnect
 
-from . import asr, db, vision
+from . import asr, db, extraction, vision
 
 PROCESSING_MODE = "100% LOCAL (ON-DEVICE)"
 MAX_VIDEO_B64 = 1_500_000
 MAX_AUDIO_B64 = 350_000
+MIN_EXTRACT_SECONDS = 15   # shorter calls are not worth an extraction
 
 
 def _error(message: str) -> dict:
@@ -59,6 +61,8 @@ class Session:
         self.frame_ready = asyncio.Event()
         self.window = asr.AudioWindow()
         self.audio_ready = asyncio.Event()
+        self.started = time.monotonic()
+        self.ended = False
         self.transcript = ""       # RAM-only, overlap-deduplicated; discarded when the call ends
         self.highlights = asr.HighlightTracker()
         self.asr_latency_ms: int | None = None
@@ -182,6 +186,24 @@ class Session:
                             self.highlights.trigger(pid, fact_id, display, hit, photo_id, now_ms)
             await self.send(self.build_update())
 
+    # ---- end of call ----------------------------------------------------------------------
+    def finish(self) -> bool:
+        """End the call once: touch last_spoken, hand the transcript to a background extraction and wipe
+        it from RAM. Returns True if an extraction was queued."""
+        if self.ended:
+            return False
+        self.ended = True
+        people = set(self.tracker.ever_active)
+        db.touch_last_spoken(self.app.state.db, people)
+        transcript, self.transcript = self.transcript, ""
+        if time.monotonic() - self.started <= MIN_EXTRACT_SECONDS or not people or not transcript.strip():
+            return False
+        task = asyncio.create_task(
+            extraction.run_extraction(self.app, transcript, people, str(uuid.uuid4())))
+        self.app.state.tasks.add(task)   # keep a strong ref; it must outlive the WebSocket
+        task.add_done_callback(self.app.state.tasks.discard)
+        return True
+
     # ---- main loop ------------------------------------------------------------------------
     async def run(self) -> None:
         await self.ws.accept()
@@ -199,8 +221,8 @@ class Session:
                     await self.send(_error(problem))
                     continue
                 if msg["type"] == "end_session":
-                    db.touch_last_spoken(self.app.state.db, self.tracker.ever_active)
-                    await self.send({"type": "session_ended", "extraction_queued": False})
+                    queued = self.finish()
+                    await self.send({"type": "session_ended", "extraction_queued": queued})
                 elif msg["type"] == "video_frame":
                     try:
                         self.submit_frame(base64.b64decode(msg["data_b64"], validate=True))
@@ -216,4 +238,5 @@ class Session:
         finally:
             for w in workers:
                 w.cancel()
+            self.finish()          # disconnect without end_session: same post-call handling
             self.transcript = ""   # nothing from the call is kept
