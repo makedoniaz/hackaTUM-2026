@@ -7,7 +7,8 @@
     "tabCapture",
     "sidePanel",
     "activeTab",
-    "storage"
+    "storage",
+    "scripting"
   ],
   "host_permissions": [
     "http://localhost:8000/*",

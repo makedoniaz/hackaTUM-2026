@@ -29,7 +29,30 @@
       <p id="error-msg" class="error" hidden></p>
     </section>
 
+    <details class="card telemetry-details">
+      <summary class="telemetry-summary">Under the Hood (100% Local)</summary>
+      <div class="telemetry-body">
+        <div class="row">
+          <span class="label">Mode</span>
+          <span id="telem-mode" class="value">100% LOCAL — NO CLOUD</span>
+        </div>
+        <div class="row">
+          <span class="label">Vision Latency</span>
+          <span id="telem-vision" class="value">—</span>
+        </div>
+        <div class="row">
+          <span class="label">ASR Latency</span>
+          <span id="telem-asr" class="value">—</span>
+        </div>
+        <div class="row">
+          <span class="label">Faces / Self Filtered</span>
+          <span id="telem-faces" class="value">—</span>
+        </div>
+      </div>
+    </details>
+
     <div class="actions">
+      <button id="preview-btn" class="btn btn-secondary" type="button">Preview Mockup Pop-up</button>
       <button id="reconnect-btn" class="btn btn-secondary" type="button" hidden>Reconnect Backend</button>
       <button id="end-btn" class="btn btn-danger" type="button" disabled>End Call</button>
     </div>

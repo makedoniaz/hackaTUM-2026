@@ -106,3 +106,17 @@ h1 {
   color: #fecaca;
   border: 1px solid rgba(239, 68, 68, 0.4);
 }
+
+.telemetry-summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: #cbd5e1;
+}
+
+.telemetry-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}

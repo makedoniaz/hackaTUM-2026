@@ -11,12 +11,18 @@ const frameCountEl = document.getElementById("frame-count");
 const audioCountEl = document.getElementById("audio-count");
 const errorMsgEl = document.getElementById("error-msg");
 const reconnectBtn = document.getElementById("reconnect-btn");
+const previewBtn = document.getElementById("preview-btn");
 const endBtn = document.getElementById("end-btn");
 const videoEl = document.getElementById("capture-video");
+const telemModeEl = document.getElementById("telem-mode");
+const telemVisionEl = document.getElementById("telem-vision");
+const telemAsrEl = document.getElementById("telem-asr");
+const telemFacesEl = document.getElementById("telem-faces");
 
 const canvas = document.createElement("canvas");
 const ctx = canvas.getContext("2d");
 
+let activeTabId = null;
 let mediaStream = null;
 let audioCtx = null;
 let workletNode = null;
@@ -24,6 +30,11 @@ let frameTimer = null;
 let ws = null;
 let frameCount = 0;
 let audioCount = 0;
+
+function sendToHud(message) {
+  if (!activeTabId) return;
+  chrome.tabs.sendMessage(activeTabId, message).catch(() => {});
+}
 
 function setError(message) {
   if (!message) {
@@ -57,12 +68,29 @@ function connectWebSocket() {
   ws.addEventListener("open", () => {
     wsStatusEl.textContent = "Connected";
     reconnectBtn.hidden = true;
+    sendToHud({ type: "HUD_SHOW", wsState: "Connected" });
   });
 
   ws.addEventListener("message", (event) => {
     try {
       const msg = JSON.parse(event.data);
-      if (msg.type === "error") {
+      if (msg.type === "context_update") {
+        if (msg.telemetry) {
+          if (msg.telemetry.processing_mode) telemModeEl.textContent = msg.telemetry.processing_mode;
+          telemVisionEl.textContent =
+            typeof msg.telemetry.vision_latency_ms === "number"
+              ? `${msg.telemetry.vision_latency_ms} ms`
+              : "—";
+          telemAsrEl.textContent =
+            typeof msg.telemetry.asr_latency_ms === "number"
+              ? `${msg.telemetry.asr_latency_ms} ms`
+              : "—";
+          const faces = typeof msg.telemetry.faces_detected === "number" ? msg.telemetry.faces_detected : "—";
+          const self = msg.telemetry.self_filtered ? "Yes" : "No";
+          telemFacesEl.textContent = `${faces} / ${self}`;
+        }
+        sendToHud({ type: "HUD_UPDATE", payload: msg, wsState: "Connected" });
+      } else if (msg.type === "error") {
         console.warn("Backend WS error:", msg);
       }
     } catch {
@@ -72,11 +100,13 @@ function connectWebSocket() {
 
   ws.addEventListener("close", () => {
     wsStatusEl.textContent = "Disconnected";
+    sendToHud({ type: "HUD_UPDATE", payload: null, wsState: "Disconnected" });
     if (mediaStream) reconnectBtn.hidden = false;
   });
 
   ws.addEventListener("error", () => {
     wsStatusEl.textContent = "Unavailable (localhost:8000)";
+    sendToHud({ type: "HUD_UPDATE", payload: null, wsState: "Unavailable" });
     if (mediaStream) reconnectBtn.hidden = false;
   });
 }
@@ -114,13 +144,15 @@ function captureAndSendFrame() {
   });
 }
 
-async function startCapture(streamId) {
+async function startCapture(streamId, tabId = null) {
   await stopCapture(false);
+  activeTabId = tabId ?? activeTabId;
   setError("");
   frameCount = 0;
   audioCount = 0;
   frameCountEl.textContent = "0";
   audioCountEl.textContent = "0";
+  sendToHud({ type: "HUD_SHOW", wsState: "Connecting..." });
 
   try {
     mediaStream = await navigator.mediaDevices.getUserMedia({
@@ -182,6 +214,7 @@ async function stopCapture(sendEndSession = true) {
 
   if (sendEndSession) {
     sendJson({ type: "end_session" });
+    sendToHud({ type: "HUD_HIDE" });
   }
 
   if (workletNode) {
@@ -221,9 +254,58 @@ reconnectBtn.addEventListener("click", () => {
   connectWebSocket();
 });
 
+previewBtn.addEventListener("click", async () => {
+  let targetTabId = activeTabId;
+  if (!targetTabId) {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    targetTabId = tab?.id ?? null;
+    activeTabId = targetTabId;
+  }
+  if (!targetTabId) return;
+
+  await chrome.scripting
+    .executeScript({ target: { tabId: targetTabId }, files: ["hud.js"] })
+    .catch(() => {});
+
+  sendToHud({
+    type: "HUD_UPDATE",
+    wsState: "Mockup Preview",
+    payload: {
+      type: "context_update",
+      active_people: [
+        {
+          profile_id: "mockup-timur",
+          name: "Timur",
+          relationship: "Your Grandson",
+          initials: "TM",
+          last_spoken_human: "3 days ago",
+          conversation_starters: [],
+          highlighted_facts: [
+            {
+              fact_id: "mockup-fact-1",
+              display_text: "This is Timur. Your grandson",
+              triggered_by: "mockup",
+              expires_in_ms: 15000,
+            },
+          ],
+        },
+      ],
+      telemetry: {
+        vision_latency_ms: 28,
+        asr_latency_ms: 145,
+        processing_mode: "100% LOCAL (MOCKUP)",
+        faces_detected: 2,
+        self_filtered: true,
+      },
+    },
+  });
+});
+
 chrome.runtime.onMessage.addListener((message) => {
   if (message?.type === "START_CAPTURE" && message.streamId) {
-    startCapture(message.streamId);
+    startCapture(message.streamId, message.tabId);
+  } else if (message?.type === "HUD_END_CALL") {
+    stopCapture(true);
   }
 });
 
@@ -238,6 +320,6 @@ chrome.runtime.onMessage.addListener((message) => {
   }
   if (pendingCapture?.streamId) {
     await chrome.storage.session.remove("pendingCapture");
-    await startCapture(pendingCapture.streamId);
+    await startCapture(pendingCapture.streamId, pendingCapture.tabId);
   }
 })();
