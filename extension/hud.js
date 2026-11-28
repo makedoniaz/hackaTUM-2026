@@ -31,7 +31,7 @@
   style.textContent = `
     :host {
       all: initial;
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
     }
 
     *, *::before, *::after {
@@ -114,12 +114,13 @@
       flex-shrink: 0;
       display: grid;
       place-items: center;
-      font-size: 20px;
+      font-size: 19px;
       font-weight: 600;
       letter-spacing: 0.02em;
-      background: linear-gradient(145deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.08));
-      border: 1px solid rgba(255, 255, 255, 0.32);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      /* Solid vibrant layer over translucent glass for legibility */
+      background: #272d38;
+      border: 1px solid rgba(255, 255, 255, 0.34);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
       color: #ffffff;
     }
 
@@ -132,15 +133,17 @@
 
     .person-name {
       font-size: 32px;
-      line-height: 1.1;
+      line-height: 1.08;
       font-weight: 600;
-      letter-spacing: -0.02em;
+      letter-spacing: -0.025em;
+      font-optical-sizing: auto;
     }
 
     .person-sub {
-      font-size: 16px;
-      line-height: 1.3;
-      color: rgba(255, 255, 255, 0.86);
+      font-size: 15px;
+      line-height: 1.35;
+      letter-spacing: 0.01em;
+      color: rgba(255, 255, 255, 0.88);
     }
 
     /* Lower-center contextual pop-up cards */
@@ -154,6 +157,7 @@
       align-items: center;
       gap: 12px;
       max-width: min(520px, 70vw);
+      pointer-events: none;
     }
 
     .fact-card {
@@ -161,12 +165,15 @@
       padding: 20px 30px;
       border-radius: 26px;
       text-align: center;
-      animation: cme-card-bloom 620ms cubic-bezier(0.16, 1, 0.3, 1) both;
+      pointer-events: auto;
+      touch-action: none;
+      cursor: grab;
+      user-select: none;
       will-change: transform, opacity, filter;
     }
 
-    .fact-card.leaving {
-      animation: cme-card-leave 420ms cubic-bezier(0.4, 0, 1, 1) forwards;
+    .fact-card:active {
+      cursor: grabbing;
     }
 
     .fact-dot {
@@ -185,7 +192,7 @@
       font-size: 22px;
       line-height: 1.35;
       font-weight: 500;
-      letter-spacing: -0.01em;
+      letter-spacing: -0.005em;
       padding-right: 18px;
     }
 
@@ -271,7 +278,8 @@
     }
 
     .hud-btn:active {
-      transform: scale(0.95);
+      transform: scale(0.96);
+      transition: transform 100ms ease-out;
     }
 
     .hud-icon-btn {
@@ -349,10 +357,25 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .hud-root, .person-pill, .fact-card, .fact-card.leaving, .telemetry-drawer, .fact-dot, .glass-sheen::before {
+      .hud-root, .person-pill, .fact-card, .telemetry-drawer, .fact-dot, .glass-sheen::before {
         animation: none !important;
-        transition: none !important;
+        transition: opacity 200ms ease !important;
         filter: none !important;
+      }
+    }
+
+    @media (prefers-reduced-transparency: reduce) {
+      .glass {
+        background: rgba(15, 18, 24, 0.92);
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+      }
+    }
+
+    @media (prefers-contrast: more) {
+      .glass {
+        background: rgba(10, 12, 16, 0.96);
+        border: 1.5px solid rgba(255, 255, 255, 0.65);
       }
     }
   `;
@@ -457,6 +480,169 @@
     }
   }
 
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+  // Critically-damped spring (dampingRatio=1.0, response=0.38s) with gesture velocity handoff
+  function animateSpring(state, targetY, targetScale, targetOpacity, onDone) {
+    if (state.rafId) cancelAnimationFrame(state.rafId);
+
+    if (reducedMotion.matches) {
+      state.y = targetY;
+      state.scale = targetScale;
+      state.opacity = targetOpacity;
+      state.el.style.transform = `translate3d(0, ${targetY}px, 0) scale(${targetScale})`;
+      state.el.style.opacity = String(targetOpacity);
+      state.el.style.filter = "none";
+      if (onDone) onDone();
+      return;
+    }
+
+    const response = 0.38;
+    const stiffness = Math.pow((2 * Math.PI) / response, 2);
+    const damping = 2 * Math.sqrt(stiffness); // damping ratio 1.0 (critically damped)
+    let lastTime = performance.now();
+
+    function step(now) {
+      const dt = Math.min((now - lastTime) / 1000, 0.032);
+      lastTime = now;
+
+      const ay = -stiffness * (state.y - targetY) - damping * state.vy;
+      state.vy += ay * dt;
+      state.y += state.vy * dt;
+
+      const as = -stiffness * (state.scale - targetScale) - damping * state.vs;
+      state.vs += as * dt;
+      state.scale += state.vs * dt;
+
+      const ao = -stiffness * (state.opacity - targetOpacity) - damping * state.vo;
+      state.vo += ao * dt;
+      state.opacity = Math.max(0, Math.min(1, state.opacity + state.vo * dt));
+
+      const blurPx = Math.max(0, (1 - state.opacity) * 8);
+      state.el.style.transform = `translate3d(0, ${state.y.toFixed(2)}px, 0) scale(${state.scale.toFixed(4)})`;
+      state.el.style.opacity = state.opacity.toFixed(3);
+      state.el.style.filter = blurPx > 0.2 ? `blur(${blurPx.toFixed(1)}px)` : "none";
+
+      const settled =
+        Math.abs(state.y - targetY) < 0.3 &&
+        Math.abs(state.vy) < 1 &&
+        Math.abs(state.opacity - targetOpacity) < 0.01;
+
+      if (settled) {
+        state.y = targetY;
+        state.scale = targetScale;
+        state.opacity = targetOpacity;
+        state.vy = 0;
+        state.vs = 0;
+        state.vo = 0;
+        state.el.style.transform = `translate3d(0, ${targetY}px, 0) scale(${targetScale})`;
+        state.el.style.opacity = String(targetOpacity);
+        state.el.style.filter = "none";
+        state.rafId = null;
+        if (onDone) onDone();
+        return;
+      }
+      state.rafId = requestAnimationFrame(step);
+    }
+
+    state.rafId = requestAnimationFrame(step);
+  }
+
+  function rubberband(overshoot, dim = 120, c = 0.55) {
+    return (overshoot * dim * c) / (dim + c * Math.abs(overshoot));
+  }
+
+  function projectVelocity(vPxPerSec, decel = 0.998) {
+    return (vPxPerSec / 1000) * decel / (1 - decel);
+  }
+
+  function attachInteractiveSpring(card, onDismiss) {
+    const state = {
+      el: card,
+      y: 22,
+      scale: 0.9,
+      opacity: 0,
+      vy: 0,
+      vs: 0,
+      vo: 0,
+      rafId: null,
+      dismissed: false,
+    };
+
+    // Materialize in from slightly below with critically damped spring
+    animateSpring(state, 0, 1, 1);
+
+    let dragging = false;
+    let startY = 0;
+    let baseY = 0;
+    let history = [];
+
+    card.addEventListener("pointerdown", (e) => {
+      if (state.dismissed) return;
+      if (state.rafId) {
+        cancelAnimationFrame(state.rafId);
+        state.rafId = null;
+      }
+      card.setPointerCapture(e.pointerId);
+      dragging = true;
+      startY = e.clientY;
+      baseY = state.y; // interrupt from live presentation value
+      history = [{ y: e.clientY, t: performance.now() }];
+    });
+
+    card.addEventListener("pointermove", (e) => {
+      if (!dragging) return;
+      const now = performance.now();
+      const rawDy = baseY + (e.clientY - startY);
+      // Rubber-band upward drag; 1:1 tracking downward to dismiss
+      state.y = rawDy < 0 ? -rubberband(-rawDy) : rawDy;
+      state.opacity = Math.max(0.25, 1 - Math.max(0, state.y) / 180);
+      card.style.transform = `translate3d(0, ${state.y.toFixed(2)}px, 0) scale(${state.scale.toFixed(4)})`;
+      card.style.opacity = state.opacity.toFixed(3);
+      card.style.filter = "none";
+
+      history.push({ y: e.clientY, t: now });
+      if (history.length > 6) history.shift();
+    });
+
+    function finishDrag() {
+      if (!dragging) return;
+      dragging = false;
+
+      let vy = 0;
+      if (history.length >= 2) {
+        const first = history[0];
+        const last = history[history.length - 1];
+        const dt = Math.max(1, last.t - first.t) / 1000;
+        vy = (last.y - first.y) / dt;
+      }
+
+      const projectedY = state.y + projectVelocity(vy, 0.995);
+      if (projectedY > 75) {
+        state.dismissed = true;
+        state.vy = vy;
+        animateSpring(state, 110, 0.94, 0, () => {
+          card.remove();
+          if (onDismiss) onDismiss();
+        });
+      } else {
+        state.vy = vy;
+        animateSpring(state, 0, 1, 1);
+      }
+    }
+
+    card.addEventListener("pointerup", finishDrag);
+    card.addEventListener("pointercancel", finishDrag);
+
+    return {
+      dismiss() {
+        if (state.dismissed) return;
+        state.dismissed = true;
+        animateSpring(state, 16, 0.94, 0, () => card.remove());
+      },
+    };
+  }
+
   function renderFacts(people) {
     for (const timer of factExpiryTimers.values()) clearTimeout(timer);
     factExpiryTimers.clear();
@@ -477,11 +663,14 @@
         card.append(dot, text);
         factsStack.appendChild(card);
 
+        const controller = attachInteractiveSpring(card, () => {
+          const t = factExpiryTimers.get(fact.fact_id);
+          if (t) clearTimeout(t);
+          factExpiryTimers.delete(fact.fact_id);
+        });
+
         if (typeof fact.expires_in_ms === "number" && fact.expires_in_ms > 0) {
-          const timer = setTimeout(() => {
-            card.classList.add("leaving");
-            card.addEventListener("animationend", () => card.remove(), { once: true });
-          }, fact.expires_in_ms);
+          const timer = setTimeout(() => controller.dismiss(), fact.expires_in_ms);
           factExpiryTimers.set(fact.fact_id, timer);
         }
       }
