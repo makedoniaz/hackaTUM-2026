@@ -119,6 +119,9 @@ function pageHeader(title, lede, ...actions) {
     actions.length ? h("div", { class: "row-actions" }, actions) : null);
 }
 
+// Centred single column for form-like pages ("sm" for the Add person wizard).
+const narrow = (size, ...kids) => h("div", { class: "narrow " + size }, kids);
+
 function stateBlock(kind, iconName, title, body, ...actions) {
   return h("div", { class: "state " + kind },
     h("div", { class: "state-icon" }, icon(iconName)),
@@ -138,13 +141,13 @@ function banner(kind, iconEl, title, body) {
 
 // Labelled form field with optional hint and an inline error slot. Returns the wrapper; call .setError(msg).
 let fieldSeq = 0;
-function field(label, control, { hint, optional } = {}) {
+function field(label, control, { hint, optional, hideLabel } = {}) {
   const id = control.id || (control.id = "f" + ++fieldSeq);
   const hintEl = hint ? h("p", { class: "hint", id: id + "-hint" }, hint) : null;
   const err = h("p", { class: "field-error", id: id + "-err", hidden: true });
   control.setAttribute("aria-describedby", [hintEl && hintEl.id, err.id].filter(Boolean).join(" "));
   const wrap = h("div", { class: "field" },
-    h("label", { for: id }, label, optional ? h("span", { class: "optional" }, " (optional)") : null),
+    h("label", { for: id, ...(hideLabel && { class: "sr-only" }) }, label, optional ? h("span", { class: "optional" }, " (optional)") : null),
     control, hintEl, err);
   wrap.setError = (msg) => {
     err.replaceChildren(...(msg ? [icon("alert"), msg] : []));
@@ -439,15 +442,15 @@ async function renderProfile(id) {
 const MAX_PHOTOS = 3;
 
 async function renderAdd() {
-  const name = h("input", { type: "text", autocomplete: "off", placeholder: "e.g. Lukas Weber" });
-  const rel = h("input", { type: "text", autocomplete: "off", placeholder: "e.g. Your Grandson" });
+  const name = h("input", { type: "text", autocomplete: "off", placeholder: "Lukas Weber" });
+  const rel = h("input", { type: "text", autocomplete: "off", placeholder: "Your Grandson" });
   const bday = h("input", { type: "date" });
   const isSelf = h("input", { type: "checkbox" });
-  const starters = h("textarea", { rows: 3, placeholder: "How is Max doing?\nHow was the football match?" });
+  const starters = h("textarea", { rows: 4, placeholder: "How is Max doing?\nHow was the football match?" });
   const fName = field("Name", name);
-  const fRel = field("Relationship", rel, { hint: "Shown on the glasses as written, e.g. “Your Daughter”." });
-  const fBday = field("Birthday", bday, { optional: true, hint: "Triggers a birthday notification when they appear on screen on this date." });
-  const fStarters = field("Conversation starters", starters, { optional: true, hint: "One per line." });
+  const fRel = field("Relationship", rel);
+  const fBday = field("Birthday", bday);
+  const fStarters = field("Conversation starters", starters, { hideLabel: true });   // the step title already says it
 
   // Face photos: camera shots and uploads share one list (max 3).
   let photos = [];
@@ -473,61 +476,68 @@ async function renderAdd() {
   drawSlots();
   const picker = cameraWidget((f) => addPhotos([f]), { guide: true }, filePicker("Upload photos", addPhotos, true));
 
-  // Wizard: one step visible at a time. Each step validates before moving on; Enter in a text field means "Next".
+  // Wizard: one step at a time, flicking sideways between them (swipe on touch). Each step validates before
+  // moving on; Enter in a text field means "Next".
   const steps = [
     { title: "Who is this?",
       body: [fName, fRel, fBday,
-        h("label", { class: "check" }, isSelf,
-          h("span", {}, h("strong", {}, "This is the patient"),
-            h("span", { class: "muted" }, "Their own (SELF) profile, so the glasses don't label them in a mirror or on a call.")))],
+        h("label", { class: "check" }, isSelf, h("span", {}, "This is the patient"))],
       validate() {
         const invalid = [];
         if (!name.value.trim()) { fName.setError("Enter a name."); invalid.push(name); }
-        if (!rel.value.trim()) { fRel.setError("Enter how they're related, e.g. “Your Daughter”."); invalid.push(rel); }
+        if (!rel.value.trim()) { fRel.setError("Enter a relationship."); invalid.push(rel); }
         return invalid[0];
       } },
-    { title: "Face photos",
-      body: [h("p", { class: "step-desc" }, "1 to 3 clear, front-facing photos in good light.", counter),
-        picker, slots, photoErr,
-        h("p", { class: "muted small note" }, icon("lock"), "Photos become face embeddings, then are discarded.")],
+    { title: h("span", { class: "step-title-row" }, "Face photos", counter),
+      body: [picker, slots, photoErr],
       validate() {
         if (photos.length) return null;
-        setPhotoErr("Add at least one face photo.");
+        setPhotoErr("Add at least one photo.");
         return picker.querySelector("button");
       } },
     { title: "Conversation starters", body: [fStarters], validate: () => null },
   ];
   const last = steps.length - 1;
   let current = 0;
+  let moving = false;
 
-  const progress = h("ol", { class: "wizard-progress" }, steps.map((s, i) =>
-    h("li", {}, h("span", { class: "wizard-dot", "aria-hidden": "true" }, String(i + 1)), h("span", { class: "wizard-label" }, s.title))));
   const panels = steps.map((s, i) => h("fieldset", { class: "step", hidden: i !== 0 },
     h("legend", { tabindex: "-1" },
       h("span", { class: "sr-only" }, `Step ${i + 1} of ${steps.length}: `), s.title),
     h("div", { class: "step-body" }, s.body)));
+  const dots = h("div", { class: "wizard-dots", "aria-hidden": "true" }, steps.map(() => h("span")));
 
-  const back = h("button", { type: "button", class: "btn ghost", onclick: () => go(current - 1) }, icon("arrowLeft"), "Back");
-  const submit = h("button", { type: "submit", class: "btn primary lg" });
+  const back = h("button", { type: "button", class: "btn ghost wizard-back", onclick: () => go(current - 1) }, icon("arrowLeft"), "Back");
+  const submit = h("button", { type: "submit", class: "btn primary lg wizard-next" });
+
+  function settle(focus) {
+    [...dots.children].forEach((d, n) => d.classList.toggle("on", n === current));
+    back.hidden = current === 0;
+    submit.replaceChildren(...(current === last ? ["Enrol person"] : ["Next", icon("arrowRight")]));
+    if (!focus) return;
+    const first = panels[current].querySelector("input:not([type=checkbox]), textarea");
+    (first || panels[current].querySelector("legend")).focus({ preventScroll: true });
+    if (form.getBoundingClientRect().top < 0) form.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
   function go(i, focus = true) {
-    if (current === 1 && i !== 1) picker.close();   // don't leave the camera running on a hidden step
+    if (moving || i === current || i < 0 || i > last) return;
+    if (current === 1) picker.close();   // don't leave the camera running on a hidden step
+    const out = panels[current], inn = panels[i], dir = Math.sign(i - current);
     current = i;
-    panels.forEach((p, n) => { p.hidden = n !== i; });
-    [...progress.children].forEach((li, n) => {
-      li.classList.toggle("done", n < i);
-      n === i ? li.setAttribute("aria-current", "step") : li.removeAttribute("aria-current");
-    });
-    back.hidden = i === 0;
-    submit.replaceChildren(...(i === last ? ["Enrol person"] : ["Next", icon("arrowRight")]));
-    if (focus) {
-      const first = panels[i].querySelector("input:not([type=checkbox]), textarea");
-      (first || panels[i].querySelector("legend")).focus({ preventScroll: true });
-      if (form.getBoundingClientRect().top < 0) form.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
+    const show = () => { out.hidden = true; inn.hidden = false; settle(focus); };
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return show();
+    moving = true;
+    out.animate([{ transform: "none", opacity: 1 }, { transform: `translateX(${-56 * dir}px)`, opacity: 0 }],
+      { duration: 170, easing: "cubic-bezier(0.4, 0, 1, 1)" }).onfinish = () => {
+      show();
+      inn.animate([{ transform: `translateX(${56 * dir}px)`, opacity: 0 }, { transform: "none", opacity: 1 }],
+        { duration: 360, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }).onfinish = () => { moving = false; };
+    };
   }
 
   const form = h("form", { class: "card form-card wizard", novalidate: true, onsubmit: (e) => {
       e.preventDefault();
+      if (moving) return;
       const invalid = steps[current].validate();
       if (invalid) return invalid.focus();
       if (current < last) return go(current + 1);
@@ -544,33 +554,44 @@ async function renderAdd() {
         showEnrolled(p);
       });
     } },
-    progress, ...panels,
-    h("div", { class: "form-foot" }, back, submit));
-  go(0, false);
+    ...panels,
+    h("div", { class: "form-foot" }, back, dots, submit));
+  settle(false);
 
-  view.replaceChildren(pageHeader("Add person", "Enrol someone so the glasses can recognise them."), form);
+  // Swipe left = Next (validated like the button), swipe right = Back. Touch only, mostly-horizontal gestures.
+  let touch = null;
+  form.addEventListener("touchstart", (e) => { touch = e.touches.length === 1 ? e.touches[0] : null; }, { passive: true });
+  form.addEventListener("touchend", (e) => {
+    if (!touch) return;
+    const t = e.changedTouches[0], dx = t.clientX - touch.clientX, dy = t.clientY - touch.clientY;
+    touch = null;
+    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    if (dx < 0 && current < last) form.requestSubmit();
+    else if (dx > 0) go(current - 1);
+  });
+
+  view.replaceChildren(narrow("sm", pageHeader("Add person"), form));
 }
 
 function showEnrolled(p) {
   const title = h("h2", { tabindex: "-1" }, `${p.name} is enrolled`);
-  view.replaceChildren(
-    pageHeader("Add person", "Enrol someone so the glasses can recognise them."),
+  view.replaceChildren(narrow("sm",
+    pageHeader("Add person"),
     h("div", { class: "state success", role: "status" },
       h("div", { class: "state-icon" }, icon("check")),
       title,
-      h("p", {}, `Saved ${plural(p.embedding_count, "face embedding")}. The uploaded photos were discarded.`),
       h("div", { class: "row-actions center" },
         h("a", { class: "btn primary", href: "#/people/" + p.id }, "Open profile"),
-        h("button", { type: "button", class: "btn", onclick: () => route() }, icon("plus"), "Add another"))));
+        h("button", { type: "button", class: "btn", onclick: () => route() }, icon("plus"), "Add another")))));
   title.focus();
 }
 
 // ---------------------------------------------------------------- pending
 async function renderPending() {
   const box = h("div", { class: "pending" });
-  view.replaceChildren(
+  view.replaceChildren(narrow("md",
     pageHeader("Pending updates", "Facts suggested from recent calls. Nothing reaches the glasses until you approve it."),
-    box);
+    box));
   const refresh = async () => {
     const active = document.activeElement;
     if (editing.size || (box.contains(active) && active.matches("input, textarea"))) return;
