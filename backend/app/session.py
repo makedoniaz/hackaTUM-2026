@@ -5,6 +5,7 @@ import asyncio
 import base64
 import binascii
 import json
+import logging
 import os
 import time
 import uuid
@@ -21,6 +22,8 @@ MAX_AUDIO_B64 = 350_000
 MIN_EXTRACT_SECONDS = 15   # shorter calls are not worth an extraction
 # Safety net: no video_frame/audio_chunk for this long ends the call (capture died without end_session).
 IDLE_TIMEOUT_S = float(os.environ.get("CME_IDLE_TIMEOUT_S", "30"))
+
+logger = logging.getLogger(__name__)
 
 
 def _error(message: str) -> dict:
@@ -220,7 +223,8 @@ class Session:
             try:
                 text, latency = await asyncio.to_thread(
                     self._transcribe, pcm, " ".join(dict.fromkeys(keywords)) or None)
-            except Exception:  # ASR trouble must never end the call
+            except Exception as e:  # ASR trouble must never end the call
+                logger.warning("ASR transcription failed: %s", type(e).__name__)
                 continue
             self.asr_latency_ms = latency
             if text:
@@ -248,10 +252,25 @@ class Session:
         people = set(self.tracker.ever_active)
         db.touch_last_spoken(self.app.state.db, people)
         transcript, self.transcript = self.transcript, ""
-        if time.monotonic() - self.started <= MIN_EXTRACT_SECONDS or not people or not transcript.strip():
+        duration = time.monotonic() - self.started
+        if duration <= MIN_EXTRACT_SECONDS:
+            logger.info("Skipping extraction: call duration %.1fs <= %ds", duration, MIN_EXTRACT_SECONDS)
             return False
+        state = getattr(self.app.state, "extraction", None)
+        if not people:
+            logger.info("Skipping extraction: no recognised non-SELF participant")
+            if state is not None and state.get("running", 0) == 0:
+                state.update(status="error", error="No recognised person in call")
+            return False
+        if not transcript.strip():
+            logger.info("Skipping extraction: empty transcript")
+            if state is not None and state.get("running", 0) == 0:
+                state.update(status="error", error="No speech transcribed during call")
+            return False
+        session_id = str(uuid.uuid4())
+        logger.info("Queueing post-call extraction (session=%s, participants=%d)", session_id, len(people))
         task = asyncio.create_task(
-            extraction.run_extraction(self.app, transcript, people, str(uuid.uuid4())))
+            extraction.run_extraction(self.app, transcript, people, session_id))
         self.app.state.tasks.add(task)   # keep a strong ref; it must outlive the WebSocket
         task.add_done_callback(self.app.state.tasks.discard)
         return True

@@ -199,3 +199,108 @@ def test_idle_after_end_session_does_not_end_twice(make_env, monkeypatch):
     wait_for(lambda: not c.app.state.tasks)
     time.sleep(0.1)
     assert pending_count(c) == 1
+
+
+# ------------------------------------------------------------ T-28 regression tests
+
+def test_clean_matches_person_with_suffix_and_first_name():
+    people = {
+        "lukas": {"name": "Lukas Mueller", "facts": []},
+        "anna": {"name": "Anna", "facts": []},
+    }
+    raw = [
+        {"person": "Lukas", "fact": "Lukas started a new job", "keywords": ["job"]},
+        {"person": "Anna (Your Daughter)", "fact": "Anna visited Paris", "keywords": ["paris"]},
+        {"person": "Nobody", "fact": "Hallucinated person", "keywords": []},
+    ]
+    out = extraction.OllamaExtractor._clean(raw, people)
+    assert [(u["profile_id"], u["fact"]) for u in out] == [
+        ("lukas", "Lukas started a new job"),
+        ("anna", "Anna visited Paris"),
+    ]
+
+
+def test_clean_rejects_ambiguous_first_name():
+    people = {
+        "p1": {"name": "Lukas Mueller", "facts": []},
+        "p2": {"name": "Lukas Schmidt", "facts": []},
+    }
+    out = extraction.OllamaExtractor._clean(
+        [{"person": "Lukas", "fact": "Ambiguous fact", "keywords": []}], people)
+    assert out == []
+
+
+def test_extract_handles_markdown_fenced_json():
+    def handler(_request):
+        return httpx.Response(200, json={"message": {
+            "content": '```json\n{"updates": [{"person": "Lukas", "fact": "Moved to Berlin", "keywords": ["berlin"]}]}\n```'
+        }})
+    out = asyncio.run(make_extractor(handler).extract(TRANSCRIPT, PEOPLE))
+    assert len(out) == 1 and out[0]["fact"] == "Moved to Berlin"
+
+
+def test_early_exit_no_person_and_empty_transcript_are_visible(make_env):
+    c = make_env(lambda r: ollama_reply([]))
+    # Case 1: no recognised person (>15s call)
+    with c.websocket_connect("/ws/session") as ws:
+        session.Session.sessions[-1].tracker.ever_active.clear()
+        ws.send_json({"type": "end_session"})
+        assert ws.receive_json() == {"type": "session_ended", "extraction_queued": False}
+    body = c.get("/api/pending-updates").json()
+    assert body["status"] == "error" and "recognised" in body["error"].lower()
+
+    # Case 2: empty transcript (>15s call, person recognised)
+    with c.websocket_connect("/ws/session") as ws:
+        session.Session.sessions[-1].transcript = "   "
+        ws.send_json({"type": "end_session"})
+        assert ws.receive_json() == {"type": "session_ended", "extraction_queued": False}
+    body = c.get("/api/pending-updates").json()
+    assert body["status"] == "error" and "speech" in body["error"].lower()
+
+
+def test_run_extraction_no_non_self_participants_sets_error(tmp_path):
+    c = TestClient(create_app(":memory:", photos_dir=tmp_path / "p", extractor=make_extractor(lambda r: ollama_reply([]))))
+    with c:
+        c.app.state.db.execute("INSERT INTO profiles (id, name, relationship, is_self) VALUES ('me','Opa','Self',1)")
+        c.app.state.db.commit()
+        asyncio.run(extraction.run_extraction(c.app, TRANSCRIPT, {"me"}, "sess-1"))
+        body = c.get("/api/pending-updates").json()
+        assert body["status"] == "error" and "participant" in body["error"].lower()
+
+
+def test_clean_drops_paraphrased_known_facts_and_keeps_new_ones():
+    people = {"lukas": {"name": "Lukas", "facts": [
+        "Max is Lukas's Golden Retriever",
+        "Lukas is moving to Munich next month",
+    ]}}
+    raw = [
+        {"person": "Lukas", "fact": "Lukas has a golden retriever named Max", "keywords": ["max", "dog"]},
+        {"person": "Lukas", "fact": "Lukas is moving to Munich", "keywords": ["munich"]},
+        {"person": "Lukas", "fact": "Max got a new toy", "keywords": ["max", "toy"]},
+    ]
+    out = extraction.OllamaExtractor._clean(raw, people)
+    assert [u["fact"] for u in out] == ["Max got a new toy"]
+
+
+def test_load_participants_includes_pending_updates_and_starters(tmp_path):
+    c = TestClient(create_app(":memory:", photos_dir=tmp_path / "p", extractor=make_extractor(lambda r: ollama_reply([]))))
+    with c:
+        conn = c.app.state.db
+        conn.execute(
+            "INSERT INTO profiles (id, name, relationship, conversation_starters)"
+            " VALUES ('lukas', 'Lukas', 'Your Grandson', '[\"Ask about his trip to Italy\"]')"
+        )
+        conn.execute(
+            "INSERT INTO facts (id, profile_id, display_text) VALUES ('f1', 'lukas', 'Lukas plays guitar')"
+        )
+        conn.execute(
+            "INSERT INTO pending_updates (id, profile_id, suggested_fact, status)"
+            " VALUES ('u1', 'lukas', 'Lukas is moving to Munich', 'pending')"
+        )
+        conn.commit()
+        parts = extraction.load_participants(conn, {"lukas"})
+        assert set(parts["lukas"]["facts"]) == {
+            "Lukas plays guitar",
+            "Lukas is moving to Munich",
+            "Ask about his trip to Italy",
+        }
