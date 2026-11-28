@@ -5,15 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Anchor — hackaTUM 2026 Pitch</title>
 
-  <!-- Clean geometric-humanist sans matching Slide 1 -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link
-    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
-    rel="stylesheet"
-  />
+  <!-- Plus Jakarta Sans, self-hosted (same files as the showcase site), so the deck works with Wi-Fi off -->
+  <link rel="preload" href="assets/fonts/plus-jakarta-sans-latin.woff2" as="font" type="font/woff2" crossorigin />
 
   <style>
+    @font-face {
+      font-family: "Plus Jakarta Sans"; font-style: normal; font-weight: 400 700; font-display: swap;
+      src: url("assets/fonts/plus-jakarta-sans-latin-ext.woff2") format("woff2");
+      unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+    }
+    @font-face {
+      font-family: "Plus Jakarta Sans"; font-style: normal; font-weight: 400 700; font-display: swap;
+      src: url("assets/fonts/plus-jakarta-sans-latin.woff2") format("woff2");
+      unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+    }
+
     /* ===========================================
        FIXED 16:9 STAGE: MANDATORY BASE STYLES
        Include this ENTIRE file in every presentation.
@@ -75,6 +81,12 @@
       z-index: 1;
     }
 
+    /* Hidden slides (the `hidden` attribute) are kept in the source but skipped by
+       navigation, the counter and print. Remove the attribute to bring one back. */
+    .slide[hidden] {
+      display: none !important;
+    }
+
     /* 5. Keep media inside authored slide bounds */
     img,
     video,
@@ -134,6 +146,10 @@
         page-break-after: auto;
       }
 
+      .slide[hidden] {
+        display: none !important;
+      }
+
       .deck-controls {
         display: none !important;
       }
@@ -146,6 +162,10 @@
       *::after {
         animation-duration: 0.01ms !important;
         transition-duration: 0.2s !important;
+      }
+      /* an infinite loop at 0.01ms would flicker: stop the logo carousel instead */
+      .deck-marquee-track {
+        animation: none !important;
       }
     }
 
@@ -444,51 +464,35 @@
     }
 
     /* ===========================================
-       SLIDE 2: ALZHEIMER'S SCALE (3 STAT MONOLITHS)
-       Uses the same clean sans font as Slide 1, zero italics
+       SLIDE 2: THE PROBLEM (backdrop for a teammate's personal story)
+       Names the topic (Alzheimer's) and nothing personal: no story details on the slide.
        =========================================== */
-    #slide-2 .headline {
-      font-family: var(--font-sans);
-      font-weight: 500;
-      font-size: 82px;
-      line-height: 1.06;
-      letter-spacing: -0.035em;
-    }
-    #slide-2 .headline em {
-      font-style: normal;
-      font-weight: 600;
+    .problem-lede {
+      margin: 30px 0 0;
+      max-width: 1180px;
+      font-size: 32px;
+      line-height: 1.42;
+      color: var(--ink-2);
     }
 
-    .stat-grid {
+    .question-row {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 44px;
+      gap: 40px;
       margin-top: 64px;
     }
 
-    .stat-card {
-      padding: 48px 42px 44px;
+    .question-card {
+      margin: 0;
+      padding: 40px 44px;
       border-radius: 28px;
       display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-
-    .stat-num {
-      font-family: var(--font-sans);
+      align-items: center;
+      font-size: 42px;
       font-weight: 600;
-      font-size: 68px;
-      line-height: 1;
-      letter-spacing: -0.035em;
+      line-height: 1.15;
+      letter-spacing: -0.025em;
       color: var(--ink);
-    }
-
-    .stat-label {
-      font-family: var(--font-sans);
-      font-size: 22px;
-      font-weight: 500;
-      line-height: 1.3;
-      color: var(--ink-2);
     }
 
     /* ===========================================
@@ -660,63 +664,96 @@
       color: var(--ink);
     }
 
-    .logo-wall {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 28px;
-      margin-top: 48px;
+    /* Logo carousel: same organisations as the showcase website (content.js), rendered
+       twice so translateX(-50%) loops seamlessly. Full slide width, faded at the edges. */
+    .deck-marquee {
+      margin: 72px -120px 0;
+      padding: 44px 0;
+      overflow: hidden;
+      border-block: 1px solid var(--line);
+      -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+      mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
     }
-    .logo-tile {
-      height: 140px;
-      padding: 28px 34px;
-      border-radius: 24px;
-      background: rgba(255, 255, 255, 0.035);
-      border: 1px solid var(--line);
+    .deck-marquee-track {
       display: flex;
       align-items: center;
-      justify-content: center;
-      position: relative;
+      gap: 110px;
+      width: max-content;
+      animation: deck-scroll 42s linear infinite;
     }
-    .logo-tile.contacted {
-      border-color: rgba(255, 255, 255, 0.28);
-      background: rgba(255, 255, 255, 0.06);
-    }
-    .logo-tile img {
-      max-height: 62px;
-      max-width: 86%;
+    .deck-marquee img {
+      display: block;
+      flex: none;
       width: auto;
+      max-width: none;
+      max-height: none;
       object-fit: contain;
       filter: brightness(0) invert(1);
-      opacity: 0.9;
+      opacity: 0.85;
     }
-    .logo-badge {
-      position: absolute;
-      top: 14px;
-      right: 16px;
-      font-size: 12px;
-      font-weight: 600;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
-      color: var(--ink-2);
+    @keyframes deck-scroll {
+      to { transform: translateX(-50%); }
     }
 
     /* ===========================================
-       SLIDE 6: THANK YOU + WEBSITE QR
+       SLIDE 6: THANK YOU + TEAM + WEBSITE QR
        =========================================== */
     .thanks-layout {
-      display: flex;
-      flex-direction: column;
+      display: grid;
+      grid-template-columns: 1fr auto;
       align-items: center;
-      text-align: center;
-      gap: 32px;
-      margin: 0 auto;
+      gap: 96px;
     }
     #slide-6 .headline {
-      font-size: 72px;
+      font-size: 82px;
     }
     .thanks-sub {
-      margin-top: 12px;
-      font-size: 24px;
+      margin: 18px 0 0;
+      font-size: 26px;
+      line-height: 1.4;
+      color: var(--ink-2);
+    }
+    .deck-team {
+      display: flex;
+      gap: 64px;
+      margin-top: 64px;
+    }
+    .deck-member {
+      margin: 0;
+      width: 400px;
+      text-align: center;
+    }
+    .deck-member-photo {
+      width: 220px;
+      height: 220px;
+      margin: 0 auto;
+      border-radius: 50%;
+      overflow: hidden;
+      display: grid;
+      place-items: center;
+      background: rgba(255, 255, 255, 0.06);
+      font-size: 72px;
+      font-weight: 500;
+      color: var(--ink);
+      box-shadow: 0 0 0 1px var(--glass-border), 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+    .deck-member-photo img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: 50% 28%;
+    }
+    .deck-member-name {
+      margin-top: 24px;
+      font-size: 32px;
+      font-weight: 600;
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+    }
+    .deck-member-role {
+      margin-top: 10px;
+      font-size: 21px;
       line-height: 1.4;
       color: var(--ink-2);
     }
@@ -729,8 +766,8 @@
       gap: 16px;
     }
     .qr-box {
-      width: 420px;
-      height: 420px;
+      width: 400px;
+      height: 400px;
       padding: 22px;
       border-radius: 24px;
       background: #ffffff;
@@ -871,13 +908,15 @@
       </section>
 
       <!-- ===========================================
-           SLIDE 2: ALZHEIMER'S GLOBAL & LOCAL SCALE
+           SLIDE 2: THE PROBLEM — ALZHEIMER'S
+           A teammate tells a personal story over this slide. Ethics: the story stays spoken;
+           nothing personal (names, relations, details) goes on the slide.
            =========================================== -->
-      <section class="slide" id="slide-2" aria-label="The scale of Alzheimer's">
+      <section class="slide" id="slide-2" aria-label="The problem: Alzheimer's">
         <div class="ambient alt" aria-hidden="true"></div>
         <div class="slide-inner">
           <div class="topbar reveal d1">
-            <span class="eyebrow">The Challenge</span>
+            <span class="eyebrow">The Problem · Alzheimer’s</span>
             <span class="brand-tag">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.6"/><path d="M12 7.6V21M8 11h8M4.5 13.5a7.5 7.5 0 0 0 15 0"/></svg>
               Anchor
@@ -886,26 +925,19 @@
 
           <div>
             <h2 class="headline reveal d2">Memory fades.<br /><em>Connection</em> shouldn’t.</h2>
-            <div class="stat-grid">
-              <article class="stat-card glass-card reveal d3">
-                <div class="stat-num">57M</div>
-                <div class="stat-label">Living with dementia worldwide</div>
-              </article>
-
-              <article class="stat-card glass-card reveal d4">
-                <div class="stat-num">1.8M</div>
-                <div class="stat-label">People in Germany today</div>
-              </article>
-
-              <article class="stat-card glass-card reveal d5">
-                <div class="stat-num">Every 3s</div>
-                <div class="stat-label">A new case diagnosed</div>
-              </article>
+            <p class="problem-lede reveal d3">
+              Alzheimer’s slowly takes away names, faces and recent memories,
+              while the people we love are still right there.
+            </p>
+            <div class="question-row">
+              <p class="question-card glass-card reveal d3">Who is this?</p>
+              <p class="question-card glass-card reveal d4">When did we last talk?</p>
+              <p class="question-card glass-card reveal d5">What’s new in their life?</p>
             </div>
           </div>
 
           <footer class="slide-foot reveal d5">
-            <span>WHO Dementia Fact Sheet · Deutsche Alzheimer Gesellschaft · DZNE</span>
+            <span>Alzheimer’s disease causes 60–70% of all dementia cases (WHO)</span>
             <span>hackaTUM 2026</span>
           </footer>
         </div>
@@ -913,8 +945,9 @@
 
       <!-- ===========================================
            SLIDE 3: ISOLATION & HOW ANCHOR HELPS
+           HIDDEN for now (team decision, #45). Remove `hidden` to bring it back.
            =========================================== -->
-      <section class="slide" id="slide-3" aria-label="Breaking social isolation">
+      <section class="slide" id="slide-3" aria-label="Breaking social isolation" hidden>
         <div class="ambient" aria-hidden="true"></div>
         <div class="slide-inner">
           <div class="topbar reveal d1">
@@ -1040,39 +1073,12 @@
               <span class="benefit-pill glass-card">Browser Today · Smart Glasses Tomorrow</span>
             </div>
 
-            <div class="logo-wall reveal d4" aria-label="Alzheimer's and senior-care organisations">
-              <div class="logo-tile contacted">
-                <span class="logo-badge">Contacted</span>
-                <img src="assets/logos/agm-muenchen.svg" alt="Alzheimer Gesellschaft München" />
-              </div>
-              <div class="logo-tile contacted">
-                <span class="logo-badge">Contacted</span>
-                <img src="assets/logos/aglm.png" alt="Alzheimer Gesellschaft Landkreis München" />
-              </div>
-              <div class="logo-tile contacted">
-                <span class="logo-badge">Contacted</span>
-                <img src="assets/logos/aufschwungalt.svg" alt="aufschwungalt" />
-              </div>
-              <div class="logo-tile">
-                <img src="assets/logos/alzheimer-nederland.svg" alt="Alzheimer Nederland" />
-              </div>
-              <div class="logo-tile">
-                <img src="assets/logos/dalzg.svg" alt="Deutsche Alzheimer Gesellschaft" />
-              </div>
-              <div class="logo-tile">
-                <img src="assets/logos/dzne.svg" alt="DZNE" />
-              </div>
-              <div class="logo-tile">
-                <img src="assets/logos/digidem-bayern.png" alt="digiDEM Bayern" />
-              </div>
-              <div class="logo-tile">
-                <img src="assets/logos/alzheimer-europe.png" alt="Alzheimer Europe" />
-              </div>
-            </div>
+            <!-- Logos rendered from content.js (same list as the website carousel); no contact status shown -->
+            <div class="deck-marquee reveal d4" data-render="deck-orgs" aria-label="Alzheimer's and dementia organisations"></div>
           </div>
 
           <footer class="slide-foot reveal d5">
-            <span>Organisations contacted or next on our outreach list · No endorsement implied</span>
+            <span>Alzheimer’s and dementia organisations · No endorsement implied</span>
             <span>Anchor · hackaTUM 2026</span>
           </footer>
         </div>
@@ -1096,8 +1102,10 @@
             <div>
               <h2 class="headline reveal d2">Thank you.</h2>
               <p class="thanks-sub reveal d3">
-                Explore Anchor, our outreach partners, and the live demo on our website.
+                Explore Anchor and the live demo on our website.
               </p>
+              <!-- Team rendered from content.js (same photos, names and roles as the website) -->
+              <div class="deck-team reveal d4" data-render="deck-team"></div>
             </div>
 
             <div class="qr-card glass-card reveal d4">
@@ -1123,12 +1131,42 @@
        =========================================== -->
   <nav class="deck-controls" id="deckControls" aria-label="Slide controls">
     <button class="ctrl-btn" id="prevBtn" type="button" aria-label="Previous slide">←</button>
-    <span class="slide-counter" id="slideCounter">1 / 6</span>
+    <span class="slide-counter" id="slideCounter">1 / 5</span>
     <button class="ctrl-btn" id="nextBtn" type="button" aria-label="Next slide">→</button>
     <button class="ctrl-btn" id="replayBtn" type="button" title="Replay intro animation (R)">Replay · R</button>
     <button class="ctrl-btn" id="soundBtn" type="button" aria-pressed="true" title="Toggle sound (M)">Sound: On</button>
   </nav>
 
+  <!-- Team and organisation logos: single source shared with the website (index.html) -->
+  <script src="content.js"></script>
+  <script>
+    /* ===========================================
+       CONTENT FROM content.js: LOGO CAROUSEL (SLIDE 5) + TEAM (SLIDE 6)
+       =========================================== */
+    (() => {
+      const S = window.SITE;
+      if (!S) return;
+      const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+      // Logos twice in one track so translateX(-50%) loops seamlessly; the copy is hidden from screen readers.
+      // `h` is the website's per-logo display height (balances different proportions); scaled up for the 1080p slide.
+      const orgsEl = document.querySelector('[data-render="deck-orgs"]');
+      if (orgsEl && Array.isArray(S.orgs)) {
+        const logo = (o, copy) =>
+          `<img src="${esc(o.logo)}" alt="${copy ? '' : esc(o.name)}"${copy ? ' aria-hidden="true"' : ''} style="height:${Math.round((+o.h || 56) * 1.25)}px" />`;
+        orgsEl.innerHTML = `<div class="deck-marquee-track">${S.orgs.map((o) => logo(o, false)).join('')}${S.orgs.map((o) => logo(o, true)).join('')}</div>`;
+      }
+
+      // Roles like "Master's student at TUM · Computer Science" are split at " · " into two lines.
+      const teamEl = document.querySelector('[data-render="deck-team"]');
+      if (teamEl && Array.isArray(S.team)) {
+        teamEl.innerHTML = S.team.map((m) =>
+          `<figure class="deck-member"><div class="deck-member-photo">${m.photo ? `<img src="${esc(m.photo)}" alt="Photo of ${esc(m.name)}" />` : esc((m.name || '?')[0])}</div>` +
+          `<figcaption><div class="deck-member-name">${esc(m.name)}</div>${m.role ? `<div class="deck-member-role">${String(m.role).split(' · ').map(esc).join('<br />')}</div>` : ''}</figcaption></figure>`
+        ).join('');
+      }
+    })();
+  </script>
   <script>
     /* ===========================================
        SLIDE 1: "THIS IS ANCHOR" 3D PICKER + AUDIO
@@ -1479,7 +1517,8 @@
        =========================================== */
     class SlidePresentation {
       constructor() {
-        this.slides = Array.from(document.querySelectorAll('.slide'));
+        // Slides with the `hidden` attribute stay in the source but are skipped everywhere.
+        this.slides = Array.from(document.querySelectorAll('.slide:not([hidden])'));
         this.stage = document.getElementById('deckStage');
         this.counter = document.getElementById('slideCounter');
         this.progressBar = document.getElementById('progressBar');
@@ -1596,8 +1635,10 @@
        INLINE TEXT EDITOR (E KEY / TOP-LEFT HOTZONE)
        =========================================== */
     const editor = (() => {
-      const STORAGE_KEY = 'anchor-pitch-edits-v2';
-      const editableSelector = 'h1, h2, h3, p, .stat-num, .stat-label, .stat-sub, .metric-big, .metric-copy strong, .metric-copy span, .benefit-pill, .eyebrow';
+      // Edits are stored by element index, so the key changes whenever the slide structure does
+      // (otherwise old saved text would land on the wrong elements).
+      const STORAGE_KEY = 'anchor-pitch-edits-v3';
+      const editableSelector = 'h1, h2, h3, p, .metric-big, .metric-copy strong, .metric-copy span, .benefit-pill, .eyebrow';
       const hotzone = document.querySelector('.edit-hotzone');
       const editToggle = document.getElementById('editToggle');
       let isActive = false;
