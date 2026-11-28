@@ -490,9 +490,9 @@
   const activePeopleMap = new Map(); // profile_id -> { el, nameEl, subEl, initialsEl, factsEl, anchored, curX, curY, targetX, targetY, rafId, factIdsKey }
 
   function computeAnchorScale(box) {
-    // Map normalized face height ~0.08..0.32 -> scale 0.68..1.0 (current size is max).
-    const t = Math.max(0, Math.min(1, ((box?.h ?? 0.28) - 0.08) / 0.24));
-    return 0.68 + t * 0.32;
+    // Map normalized face height ~0.06..0.34 -> scale 0.52..1.0 (1.5x stronger depth scaling, current size is max).
+    const t = Math.max(0, Math.min(1, ((box?.h ?? 0.28) - 0.06) / 0.28));
+    return 0.52 + t * 0.48;
   }
 
   function computeAnchorTarget(box, el, scale = 1) {
