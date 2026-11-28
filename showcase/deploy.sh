@@ -14,7 +14,7 @@ wrangler whoami 2>&1 | grep -q "You are logged in" || { echo "Not logged in to C
 OUT="$(mktemp -d)"
 trap 'rm -rf "$OUT"' EXIT
 git ls-files -- index.html app.js content.js styles.css \
-    assets/call-demo.jpg assets/imc-office.jpg assets/logos/ assets/members/ | while read -r f; do
+    assets/call-demo.jpg assets/imc-office.jpg assets/logos/ assets/members/ assets/fonts/ | while read -r f; do
   mkdir -p "$OUT/$(dirname "$f")"
   cp "$f" "$OUT/$f"
 done

@@ -9,9 +9,9 @@ window.SITE = {
   },
 
   team: [
-    // photo optional (square or portrait, shown as a circle); role is one short line shown under the name
-    { name: "Jafar", photo: "assets/members/jafar.jpg", role: "Master's student at TUM · Mathematics in Data Science" },
-    { name: "Timur", photo: "assets/members/timur.jpg", role: "Master's student at TUM · Computer Science" },
+    // photo optional (square or portrait, shown as a circle); role is one short line shown under the name; linkedin optional (full profile URL)
+    { name: "Jafar", photo: "assets/members/jafar.jpg", role: "Master's student at TUM · Mathematics in Data Science", linkedin: "https://www.linkedin.com/in/jafarsadig04/" },
+    { name: "Timur", photo: "assets/members/timur.jpg", role: "Master's student at TUM · Computer Science", linkedin: "https://www.linkedin.com/in/terhent/" },
   ],
 
   // Logo carousel. h = display height in px (balances logos with different proportions). contacted: true = we have reached out; false = next on our list.

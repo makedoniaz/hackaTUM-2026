@@ -1,20 +1,33 @@
-/* Showcase site. Minimal: dark, white frosted-glass accent (same recipe as the HUD's .glass in extension/hud.js), no small print. System fonts only (no third-party requests). */
+/* Showcase site. Minimal: dark, white frosted-glass accent, no small print.
+   Fonts and colours match the pitch deck (pitch.html): Plus Jakarta Sans everywhere, monochrome ink.
+   The font is self-hosted (assets/fonts, SIL OFL), so the page still makes no third-party requests. */
+@font-face {
+  font-family: "Plus Jakarta Sans"; font-style: normal; font-weight: 400 700; font-display: swap;
+  src: url("assets/fonts/plus-jakarta-sans-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Plus Jakarta Sans"; font-style: normal; font-weight: 400 700; font-display: swap;
+  src: url("assets/fonts/plus-jakarta-sans-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
 :root {
   color-scheme: dark;
+  /* theme tokens from pitch.html */
   --bg: #07080c;
   --ink: #f4f6f9;
   --ink-2: #b9c1cc;
+  --ink-3: #6c7584;
   --line: rgba(255, 255, 255, 0.1);
   --accent: #ffffff;
   --accent-glow: rgba(255, 255, 255, 0.45);
-  /* HUD glass recipe */
-  --glass-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.04) 45%, rgba(255, 255, 255, 0.08) 100%), rgba(15, 18, 24, 0.48);
+  /* glass recipe from pitch.html (the HUD's .glass, tuned for the deck) */
+  --glass-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.03) 48%, rgba(255, 255, 255, 0.06) 100%), rgba(15, 18, 24, 0.65);
   --glass-blur: blur(32px) saturate(190%);
-  --glass-border: rgba(255, 255, 255, 0.24);
-  --glass-border-top: rgba(255, 255, 255, 0.42);
-  --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.38), inset 0 -1px 0 rgba(255, 255, 255, 0.08), 0 24px 56px rgba(0, 0, 0, 0.38), 0 4px 16px rgba(0, 0, 0, 0.22);
-  --sans: "SF Pro Text", system-ui, -apple-system, "Segoe UI Variable Text", "Segoe UI", Roboto, sans-serif;
-  --display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --glass-border: rgba(255, 255, 255, 0.18);
+  --glass-border-top: rgba(255, 255, 255, 0.34);
+  --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), inset 0 -1px 0 rgba(255, 255, 255, 0.06), 0 24px 56px rgba(0, 0, 0, 0.42);
+  --sans: "Plus Jakarta Sans", "SF Pro Display", -apple-system, system-ui, "Segoe UI", Roboto, sans-serif;
   --wrap: min(1120px, 100% - 48px);
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -24,7 +37,7 @@ html { scroll-behavior: smooth; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 18px/1.6 var(--sans); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
 ::selection { background: rgba(255, 255, 255, 0.85); color: var(--bg); }
 h1, h2, h3, p { margin: 0; }
-h1, h2 { font-family: var(--display); font-weight: 500; letter-spacing: -0.03em; }
+h1, h2 { font-weight: 500; letter-spacing: -0.035em; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
 /* ambient light */
@@ -45,14 +58,14 @@ h1, h2 { font-family: var(--display); font-weight: 500; letter-spacing: -0.03em;
 
 /* nav */
 .nav { width: var(--wrap); margin: 0 auto; padding: 24px 0; display: flex; align-items: center; justify-content: space-between; }
-.brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 650; font-size: 20px; letter-spacing: -0.01em; }
+.brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; font-size: 20px; letter-spacing: -0.01em; }
 .brand-mark { width: 26px; height: 26px; fill: none; stroke: var(--accent); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 8px var(--accent-glow)); }
 @keyframes breathe { 50% { transform: scale(0.6); opacity: 0.7; } }
 
 /* hero */
 .hero { width: var(--wrap); margin: 0 auto; padding: 48px 0 40px; display: grid; grid-template-columns: 0.8fr 1.2fr; gap: 64px; align-items: center; }
-h1 { font-size: clamp(46px, 5.4vw, 78px); line-height: 1; }
-h1 em { white-space: nowrap; font-style: italic; background: linear-gradient(100deg, #ffffff, #aeb8c6 50%, #ffffff); -webkit-background-clip: text; background-clip: text; color: transparent; padding-right: 0.06em; }
+h1 { font-size: clamp(46px, 5.4vw, 78px); line-height: 1.06; }
+h1 em { white-space: nowrap; font-style: normal; font-weight: 600; background: linear-gradient(100deg, #ffffff, #aeb8c6 50%, #ffffff); -webkit-background-clip: text; background-clip: text; color: transparent; padding-right: 0.06em; }
 .lede { margin-top: 26px; color: var(--ink-2); font-size: 20px; max-width: 26em; }
 
 .stage { margin: 0; perspective: 1600px; }
@@ -73,7 +86,7 @@ h2 { font-size: clamp(34px, 4vw, 48px); line-height: 1.08; }
 /* features: subgrid keeps every title and every description on the same lines across columns */
 .features { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: auto auto; column-gap: 40px; row-gap: 10px; }
 .feature { display: grid; grid-row: span 2; grid-template-rows: subgrid; }
-.features h3 { font: 500 26px/1.2 var(--display); letter-spacing: -0.02em; }
+.features h3 { font: 600 24px/1.25 var(--sans); letter-spacing: -0.02em; }
 .features p { color: var(--ink-2); text-wrap: balance; }
 
 /* sponsor: photo + one line, no card */
@@ -95,10 +108,13 @@ h2 { font-size: clamp(34px, 4vw, 48px); line-height: 1.08; }
 .team-section h2 { text-align: center; }
 .team { display: flex; flex-wrap: wrap; justify-content: center; gap: 48px 80px; margin-top: 40px; }
 .member { margin: 0; width: 470px; text-align: center; }
-.member-photo { width: 240px; aspect-ratio: 1; margin: 0 auto; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: rgba(255, 255, 255, 0.06); font: 500 72px/1 var(--display); color: var(--ink); box-shadow: 0 0 0 1px var(--glass-border), 0 20px 50px rgba(0, 0, 0, 0.45); }
+.member-photo { width: 240px; aspect-ratio: 1; margin: 0 auto; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: rgba(255, 255, 255, 0.06); font: 500 72px/1 var(--sans); color: var(--ink); box-shadow: 0 0 0 1px var(--glass-border), 0 20px 50px rgba(0, 0, 0, 0.45); }
 .member-photo img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 28%; }
-.member-name { margin-top: 24px; font: 500 30px/1.1 var(--display); }
+.member-name { margin-top: 24px; font: 600 28px/1.1 var(--sans); letter-spacing: -0.02em; }
 .member-role { margin-top: 8px; color: var(--ink-2); font-size: 18px; line-height: 1.4; }
+.member-link { display: inline-flex; align-items: center; gap: 8px; margin-top: 14px; padding: 9px 16px; border-radius: 999px; color: var(--ink-2); font-size: 16px; font-weight: 600; text-decoration: none; border: 1px solid var(--glass-border); transition: color 0.25s, border-color 0.25s, background 0.25s; }
+.member-link:hover { color: var(--ink); border-color: var(--glass-border-top); background: rgba(255, 255, 255, 0.06); }
+.member-link svg { width: 18px; height: 18px; fill: currentColor; }
 
 .modal { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 24px; background: rgba(5, 6, 9, 0.88); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); animation: fade 0.35s var(--ease); }
 .modal[hidden] { display: none; }

@@ -3,11 +3,12 @@
 A minimal one-page showcase of the project as a non-profit (charity) product: a real screenshot of the
 extension HUD on a call, what it does, a logo carousel of the organisations we are reaching out to, the
 sponsor (IMC) and the team. Static HTML/CSS/JS, no build step, no dependencies, no third-party
-requests (no web fonts, CDN or analytics).
+requests (the one web font is self-hosted; no CDN or analytics).
 Design rule: no small print. Body text is 18px or larger; only the footer is smaller.
 
 ## Edit
-All changing content lives in **`content.js`**: team (name, optional photo, one-line role) and organisations
+All changing content lives in **`content.js`**: team (name, optional photo, one-line role, optional `linkedin` profile
+URL shown as a "LinkedIn" pill under the role; only `https://…linkedin.com/` URLs are rendered) and organisations
 (name, logo file, display height `h`, website, `contacted`). The page says "three contacted so far, the
 rest are next"; update that sentence in `index.html` when the `contacted` flags change.
 
@@ -21,8 +22,13 @@ Public page: no emails, phone numbers or private details. Listing an organisatio
 "Meta" is only mentioned as a target platform (footer: not affiliated).
 
 ## Look
-Dark page with a white frosted-glass accent: the hero call frame and buttons use the same glass recipe as the
-HUD's `.glass` (`extension/hud.js`), kept in the `--glass-*` variables in `styles.css`. No yellow/amber.
+Same fonts and colours as the pitch deck (`pitch.html`): **Plus Jakarta Sans** for all text (headings weight 500,
+no serif, no italics; the hero accent is an upright weight-600 silver gradient) and the deck's theme tokens
+(`--bg`, `--ink`, `--ink-2`, `--ink-3`, `--line`, `--glass-*`) at the top of `styles.css`. Keep the two in sync.
+The font is self-hosted in `assets/fonts/` (latin + latin-ext variable woff2 from Google Fonts, SIL OFL, licence
+in `assets/fonts/OFL.txt`), so the page still makes no third-party requests.
+Dark page with a white frosted-glass accent: the hero call frame and buttons use the deck's glass recipe (the
+HUD's `.glass` from `extension/hud.js`, tuned). No yellow/amber.
 The sponsor and team sections sit directly on the page (no card).
 
 ## Sponsor and team photos
