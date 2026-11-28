@@ -30,6 +30,7 @@ let frameTimer = null;
 let ws = null;
 let frameCount = 0;
 let audioCount = 0;
+let lastStreamId = null;
 const avatarCache = new Map();
 
 async function resolveAvatarDataUrl(url) {
@@ -176,6 +177,8 @@ function captureAndSendFrame() {
 }
 
 async function startCapture(streamId, tabId = null) {
+  if (!streamId || streamId === lastStreamId) return;
+  lastStreamId = streamId;
   await stopCapture(false);
   activeTabId = tabId ?? activeTabId;
   setError("");
