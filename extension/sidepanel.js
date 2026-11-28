@@ -1,5 +1,5 @@
 const WS_URL = "ws://localhost:8000/ws/session";
-const FRAME_INTERVAL_MS = 250; // ~4 FPS for smoother head tracking
+const FRAME_INTERVAL_MS = 125; // ~8 FPS; backend latest-frame-wins prevents lag
 const MAX_VIDEO_WIDTH = 960;
 const JPEG_QUALITY = 0.7;
 const MAX_VIDEO_B64_CHARS = 1_500_000;

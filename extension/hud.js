@@ -528,32 +528,56 @@
       entry.curX = entry.targetX;
       entry.curY = entry.targetY;
       entry.curScale = entry.targetScale;
+      entry.vx = 0;
+      entry.vy = 0;
+      entry.vScale = 0;
       applyAnchorTransform(entry);
       entry.rafId = null;
       entry.lastStepTime = null;
       return;
     }
     const prev = entry.lastStepTime ?? now;
-    const dt = Math.min(0.05, Math.max(0.001, (now - prev) / 1000));
+    const dt = Math.min(0.032, Math.max(0.001, (now - prev) / 1000));
     entry.lastStepTime = now;
 
-    const dx = entry.targetX - entry.curX;
-    const dy = entry.targetY - entry.curY;
-    const ds = entry.targetScale - entry.curScale;
-    if (Math.abs(dx) < 0.4 && Math.abs(dy) < 0.4 && Math.abs(ds) < 0.002) {
+    // Critically damped spring (response=0.65s, dampingRatio=1.0) for continuous velocity.
+    const response = 0.65;
+    const stiffness = Math.pow((2 * Math.PI) / response, 2);
+    const damping = 2 * Math.sqrt(stiffness);
+
+    const ax = -stiffness * (entry.curX - entry.targetX) - damping * entry.vx;
+    entry.vx += ax * dt;
+    entry.curX += entry.vx * dt;
+
+    const ay = -stiffness * (entry.curY - entry.targetY) - damping * entry.vy;
+    entry.vy += ay * dt;
+    entry.curY += entry.vy * dt;
+
+    const as = -stiffness * (entry.curScale - entry.targetScale) - damping * entry.vScale;
+    entry.vScale += as * dt;
+    entry.curScale += entry.vScale * dt;
+
+    const settled =
+      Math.abs(entry.targetX - entry.curX) < 0.3 &&
+      Math.abs(entry.vx) < 0.8 &&
+      Math.abs(entry.targetY - entry.curY) < 0.3 &&
+      Math.abs(entry.vy) < 0.8 &&
+      Math.abs(entry.targetScale - entry.curScale) < 0.001 &&
+      Math.abs(entry.vScale) < 0.005;
+
+    if (settled) {
       entry.curX = entry.targetX;
       entry.curY = entry.targetY;
       entry.curScale = entry.targetScale;
+      entry.vx = 0;
+      entry.vy = 0;
+      entry.vScale = 0;
       applyAnchorTransform(entry);
       entry.rafId = null;
       entry.lastStepTime = null;
       return;
     }
-    // Gentle, ultra-smooth exponential glide (~1.8 rad/s) for a calm, fluid drift toward the face.
-    const alpha = 1 - Math.exp(-dt * 1.8);
-    entry.curX += dx * alpha;
-    entry.curY += dy * alpha;
-    entry.curScale += ds * alpha;
+
     applyAnchorTransform(entry);
     entry.rafId = requestAnimationFrame((t) => stepAnchorFollow(entry, t));
   }
@@ -621,6 +645,9 @@
       curX: null,
       curY: null,
       curScale: 1,
+      vx: 0,
+      vy: 0,
+      vScale: 0,
       targetX: 0,
       targetY: 0,
       targetScale: 1,
@@ -695,8 +722,8 @@
           entry.curScale = ts;
           applyAnchorTransform(entry);
         } else if (
-          Math.hypot(tx - entry.targetX, ty - entry.targetY) > 4 ||
-          Math.abs(ts - entry.targetScale) > 0.03
+          Math.hypot(tx - entry.targetX, ty - entry.targetY) > 1 ||
+          Math.abs(ts - entry.targetScale) > 0.005
         ) {
           entry.targetX = tx;
           entry.targetY = ty;
