@@ -4,6 +4,7 @@ import time
 
 import httpx
 import pytest
+from fastapi import WebSocketDisconnect
 from fastapi.testclient import TestClient
 
 from app import extraction, session
@@ -151,3 +152,50 @@ def test_short_call_is_not_extracted(make_env, monkeypatch):
         assert ws.receive_json() == {"type": "session_ended", "extraction_queued": False}
     assert calls == [] and c.app.state.extraction["status"] == "idle"
     assert session.Session.sessions[0].transcript == ""
+
+
+# ------------------------------------------------------------ idle timeout (capture died without end_session)
+
+SILENT_CHUNK = {"type": "audio_chunk", "timestamp_ms": 0, "sample_rate": 16000,
+                "data_b64": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}   # 16 silent samples
+
+
+def pending_count(c) -> int:
+    return c.app.state.db.execute("SELECT COUNT(*) FROM pending_updates").fetchone()[0]
+
+
+def test_idle_session_is_ended_by_backend_and_extracted(make_env, monkeypatch):
+    monkeypatch.setattr(session, "IDLE_TIMEOUT_S", 0.3)
+    c = make_env(lambda r: ollama_reply([{"person": "Lukas", "fact": "Lukas got a job", "keywords": []}]))
+    with c.websocket_connect("/ws/session") as ws:
+        assert ws.receive_json() == {"type": "session_ended", "extraction_queued": True}
+        with pytest.raises(WebSocketDisconnect) as closed:
+            ws.receive_json()
+        assert closed.value.code == 1000
+    wait_for(lambda: pending_count(c) == 1 and not c.app.state.tasks)
+    assert session.Session.sessions[0].transcript == ""
+    assert c.app.state.db.execute("SELECT last_spoken FROM profiles WHERE id='lukas'").fetchone()[0]
+
+
+def test_media_keeps_session_alive_until_it_stops(make_env, monkeypatch):
+    monkeypatch.setattr(session, "IDLE_TIMEOUT_S", 0.4)
+    c = make_env(lambda r: ollama_reply([]))
+    with c.websocket_connect("/ws/session") as ws:
+        for _ in range(8):   # ~0.8s of traffic, twice the timeout
+            ws.send_json(SILENT_CHUNK)
+            time.sleep(0.1)
+        assert session.Session.sessions[0].ended is False
+        assert ws.receive_json() == {"type": "session_ended", "extraction_queued": True}
+
+
+def test_idle_after_end_session_does_not_end_twice(make_env, monkeypatch):
+    monkeypatch.setattr(session, "IDLE_TIMEOUT_S", 0.3)
+    c = make_env(lambda r: ollama_reply([{"person": "Lukas", "fact": "Lukas got a job", "keywords": []}]))
+    with c.websocket_connect("/ws/session") as ws:
+        ws.send_json({"type": "end_session"})
+        assert ws.receive_json() == {"type": "session_ended", "extraction_queued": True}
+        with pytest.raises(WebSocketDisconnect):   # closed quietly, no second session_ended
+            ws.receive_json()
+    wait_for(lambda: not c.app.state.tasks)
+    time.sleep(0.1)
+    assert pending_count(c) == 1

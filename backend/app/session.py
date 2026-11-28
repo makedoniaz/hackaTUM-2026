@@ -5,6 +5,7 @@ import asyncio
 import base64
 import binascii
 import json
+import os
 import time
 import uuid
 
@@ -18,6 +19,8 @@ PROCESSING_MODE = "100% LOCAL (ON-DEVICE)"
 MAX_VIDEO_B64 = 1_500_000
 MAX_AUDIO_B64 = 350_000
 MIN_EXTRACT_SECONDS = 15   # shorter calls are not worth an extraction
+# Safety net: no video_frame/audio_chunk for this long ends the call (capture died without end_session).
+IDLE_TIMEOUT_S = float(os.environ.get("CME_IDLE_TIMEOUT_S", "30"))
 
 
 def _error(message: str) -> dict:
@@ -62,6 +65,7 @@ class Session:
         self.window = asr.AudioWindow()
         self.audio_ready = asyncio.Event()
         self.started = time.monotonic()
+        self.last_media = self.started   # last video_frame/audio_chunk, for the idle timeout
         self.ended = False
         self.transcript = ""       # RAM-only, overlap-deduplicated; discarded when the call ends
         self.highlights = asr.HighlightTracker()
@@ -212,13 +216,27 @@ class Session:
         task.add_done_callback(self.app.state.tasks.discard)
         return True
 
+    async def end_idle(self) -> None:
+        """Idle timeout: same post-call handling as end_session, then close the socket."""
+        try:
+            if not self.ended:
+                await self.send({"type": "session_ended", "extraction_queued": self.finish()})
+            await self.ws.close(code=1000, reason="idle_timeout")
+        except Exception:   # client already gone; finish() in run() still covers it
+            pass
+
     # ---- main loop ------------------------------------------------------------------------
     async def run(self) -> None:
         await self.ws.accept()
         workers = [asyncio.create_task(self.video_worker()), asyncio.create_task(self.audio_worker())]
         try:
             while True:
-                raw = await self.ws.receive_text()
+                remaining = self.last_media + IDLE_TIMEOUT_S - time.monotonic()
+                try:
+                    raw = await asyncio.wait_for(self.ws.receive_text(), timeout=max(remaining, 0))
+                except asyncio.TimeoutError:
+                    await self.end_idle()
+                    return
                 try:
                     msg = json.loads(raw)
                 except ValueError:
@@ -232,11 +250,13 @@ class Session:
                     queued = self.finish()
                     await self.send({"type": "session_ended", "extraction_queued": queued})
                 elif msg["type"] == "video_frame":
+                    self.last_media = time.monotonic()
                     try:
                         self.submit_frame(base64.b64decode(msg["data_b64"], validate=True))
                     except (binascii.Error, ValueError):
                         await self.send(_error("data_b64 is not valid base64"))
                 else:  # audio_chunk
+                    self.last_media = time.monotonic()
                     pcm = np.frombuffer(base64.b64decode(msg["data_b64"]), dtype="<i2")
                     self.window.append(pcm)
                     if self.window.ready():
