@@ -76,6 +76,13 @@ cd showcase
 ```
 Open http://127.0.0.1:8010. (Opening `index.html` directly also works.)
 
-## Deploy
-Any static host works (GitHub Pages, Netlify, Vercel): upload the `showcase/` folder as is
-(`tools/` is not needed online).
+## Hosting
+Live at **https://cme-showcase.pages.dev** (Cloudflare Pages, free; GitHub Pages is out because the repo is private).
+One-time `wrangler login`, then from the repo root:
+```
+bash showcase/deploy.sh            # optional arg: project name (default cme-showcase)
+```
+The script uploads only the git-tracked files `index.html` uses (allowlist in `deploy.sh`), so untracked
+photos, `tools/`, `animation.html` and the per-person call photos (which need an on-page credit first) stay offline.
+Add a file to the allowlist when the page starts using it, and commit new photos before deploying.
+Unknown URLs fall back to the main page.
