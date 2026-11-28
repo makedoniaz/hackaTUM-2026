@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Caregiver Dashboard</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <aside class="nav">
+    <h1>Memory Engine</h1>
+    <p class="sub">Caregiver dashboard</p>
+    <a href="#/people" data-route="people">People</a>
+    <a href="#/add" data-route="add">Add person</a>
+    <a href="#/pending" data-route="pending">Pending updates <span id="pending-badge" class="badge" hidden></span></a>
+    <p class="note">100% local. Face photos are never stored, only embeddings.</p>
+  </aside>
+  <main id="view"></main>
+  <div id="toast" role="status" hidden></div>
+  <script src="app.js"></script>
+</body>
+</html>
