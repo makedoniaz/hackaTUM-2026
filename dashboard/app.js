@@ -261,7 +261,7 @@ function personCard(p) {
       : h("p", { class: "empty-line" }, "No facts yet"),
     h("footer", { class: "person-foot" },
       h("span", { class: "muted small" },
-        `${plural(p.facts.length, "fact")} · ${plural(p.photos.length, "photo")} · ${plural(p.embedding_count, "face embedding")}`),
+        `${plural(p.facts.length, "fact")} · ${plural(p.photos.length, "photo")} · ${plural(p.embedding_count, "embedding")}`),
       h("button", { type: "button", class: "icon-btn danger", title: "Delete person", "aria-label": `Delete ${p.name}`,
         onclick: (e) => deletePerson(e.currentTarget, p, () => route()) }, icon("trash"))));
 }
