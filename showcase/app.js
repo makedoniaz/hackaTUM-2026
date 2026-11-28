@@ -20,7 +20,8 @@
 
   // team
   $('[data-render="team"]').innerHTML = S.team
-    .map((m) => `<div class="member"><div class="member-photo">${m.photo ? `<img src="${esc(m.photo)}" alt="" />` : esc(m.name[0])}</div>${esc(m.name)}</div>`)
+    .map((m) => `<div class="member"><div class="member-photo">${m.photo ? `<img src="${esc(m.photo)}" alt="" />` : esc(m.name[0])}</div>` +
+      `<div><div class="member-name">${esc(m.name)}</div>${m.role ? `<div class="member-role">${esc(m.role)}</div>` : ""}</div></div>`)
     .join("");
 
   // QR: the page's own address once hosted, otherwise the configured fallback

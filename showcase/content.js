@@ -12,8 +12,9 @@ window.SITE = {
   qrUrl: "",
 
   team: [
-    { name: "Jafar", photo: "" }, // optional photo, e.g. "assets/jafar.jpg"
-    { name: "Timur", photo: "" },
+    // photo optional (square crop, e.g. 256x256); role is one short line under the name
+    { name: "Jafar", photo: "assets/members/jafar.jpg", role: "Research Assistant at TUM · Machine Learning" },
+    { name: "Timur", photo: "assets/members/timur.jpg", role: "M.Sc. student at TUM · Deep Learning" },
   ],
 
   // Logo carousel. h = display height in px (balances logos with different proportions). contacted: true = we have reached out; false = next on our list.

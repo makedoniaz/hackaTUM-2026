@@ -13,7 +13,6 @@
   --glass-border: rgba(255, 255, 255, 0.24);
   --glass-border-top: rgba(255, 255, 255, 0.42);
   --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.38), inset 0 -1px 0 rgba(255, 255, 255, 0.08), 0 24px 56px rgba(0, 0, 0, 0.38), 0 4px 16px rgba(0, 0, 0, 0.22);
-  --rose: #fb7185;
   --sans: "SF Pro Text", system-ui, -apple-system, "Segoe UI Variable Text", "Segoe UI", Roboto, sans-serif;
   --display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
   --wrap: min(1120px, 100% - 48px);
@@ -78,7 +77,7 @@ h2 { font-size: clamp(34px, 4vw, 48px); line-height: 1.08; }
 .features p { color: var(--ink-2); text-wrap: balance; }
 
 .charity { display: flex; align-items: center; gap: 28px; padding: 40px 44px; border-radius: 28px; }
-.heart-lg { font-size: 44px; color: var(--rose); line-height: 1; }
+.charity-photo { flex: none; width: 320px; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 18px; border: 1px solid var(--glass-border); }
 .charity p { margin-top: 6px; color: var(--ink-2); font-size: 19px; }
 
 /* logo strip under the hero */
@@ -94,7 +93,9 @@ h2 { font-size: clamp(34px, 4vw, 48px); line-height: 1.08; }
 /* team + QR */
 .closing { display: flex; align-items: center; justify-content: space-between; gap: 40px; padding: 40px 44px; border-radius: 28px; }
 .team { display: flex; flex-wrap: wrap; gap: 32px; margin-top: 24px; }
-.member { display: flex; align-items: center; gap: 16px; font: 500 30px/1 var(--display); }
+.member { display: flex; align-items: center; gap: 16px; }
+.member-name { font: 500 30px/1.1 var(--display); }
+.member-role { margin-top: 4px; color: var(--ink-2); font-size: 18px; line-height: 1.35; max-width: 17em; }
 .member-photo { width: 64px; height: 64px; border-radius: 20px; display: grid; place-items: center; overflow: hidden; font-size: 28px; color: var(--ink); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45); }
 .member-photo img { width: 100%; height: 100%; object-fit: cover; }
 .qr-frame { display: block; width: 168px; padding: 10px; border: 0; border-radius: 22px; background: #fff; cursor: zoom-in; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5); transition: transform 0.4s var(--ease); }
@@ -122,7 +123,8 @@ h2 { font-size: clamp(34px, 4vw, 48px); line-height: 1.08; }
   .call { transform: none; }
   .features { grid-template-columns: 1fr; grid-template-rows: none; row-gap: 28px; }
   .feature { grid-row: auto; grid-template-rows: none; gap: 8px; }
-  .charity { padding: 30px 28px; gap: 20px; }
+  .charity { flex-direction: column; align-items: flex-start; padding: 30px 28px; gap: 20px; }
+  .charity-photo { width: 100%; }
   .closing { flex-direction: column; align-items: flex-start; padding: 30px 28px; }
   .closing .qr-frame { align-self: center; }
   .marquee-track { gap: 40px; }

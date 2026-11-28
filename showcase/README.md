@@ -7,7 +7,7 @@ requests (no web fonts, CDN or analytics). The QR code is generated in the brows
 Design rule: no small print. Body text is 18px or larger; only the footer is smaller.
 
 ## Edit
-All changing content lives in **`content.js`**: team (name, optional photo) and organisations
+All changing content lives in **`content.js`**: team (name, optional photo, one-line role) and organisations
 (name, logo file, display height `h`, website, `contacted`). The page says "three contacted so far, the
 rest are next"; update that sentence in `index.html` when the `contacted` flags change.
 
@@ -19,6 +19,16 @@ its logo file is missing the stems of the letter i.
 
 Public page: no emails, phone numbers or private details. Listing an organisation is not an endorsement.
 "Meta" is only mentioned as a target platform (footer: not affiliated).
+
+## Look
+Dark page with a white frosted-glass accent: cards and buttons use the same glass recipe as the HUD's `.glass`
+(`extension/hud.js`), kept in the `--glass-*` variables in `styles.css`. No yellow/amber.
+
+## Sponsor card and team photos
+The sponsor card says the project is sponsored by IMC. Its fact (IMC pledged $30M to Room to Read through 2028,
+~5.7M children in Africa and India) is from [Room to Read](https://roomtoread.org/the-latest/imc-annual-trading-gaming-day-benefits-room-to-read).
+The photo `assets/imc-room-to-read.jpg` is from [IMC's foundation page](https://imc.com/eu/foundation/), resized,
+credited in the footer. Team photos are 256x256 square crops in `assets/members/<name>.jpg`.
 
 ## Hero screenshot (`assets/call-demo.jpg`)
 A real render of `extension/hud.js` over a mock call. `tools/call-mock.html` loads the HUD with a stubbed
