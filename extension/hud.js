@@ -10,7 +10,20 @@
     zIndex: "2147483647",
     pointerEvents: "none",
   });
-  document.documentElement.appendChild(host);
+
+  function mountHostInActiveLayer() {
+    const fsEl = document.fullscreenElement;
+    const target =
+      fsEl && fsEl.tagName !== "VIDEO" && fsEl.tagName !== "IFRAME"
+        ? fsEl
+        : document.documentElement;
+    if (host.parentElement !== target) {
+      target.appendChild(host);
+    }
+  }
+
+  mountHostInActiveLayer();
+  document.addEventListener("fullscreenchange", mountHostInActiveLayer);
 
   const shadow = host.attachShadow({ mode: "open" });
 
