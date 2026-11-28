@@ -108,12 +108,15 @@
       gap: 10px;
       max-width: min(380px, 40vw);
       pointer-events: none;
-      will-change: transform, opacity;
-      transition: opacity 420ms cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform, opacity, filter;
+      transition:
+        opacity 480ms cubic-bezier(0.22, 1, 0.36, 1),
+        filter 480ms cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .face-anchor.leaving {
       opacity: 0;
+      filter: blur(8px);
     }
 
     .face-anchor .fact-card {
@@ -132,8 +135,17 @@
       gap: 16px;
       padding: 14px 24px 14px 16px;
       border-radius: 999px;
-      animation: cme-pill-in 580ms cubic-bezier(0.16, 1, 0.3, 1) both;
+      transition:
+        opacity 540ms cubic-bezier(0.16, 1, 0.3, 1),
+        transform 540ms cubic-bezier(0.16, 1, 0.3, 1),
+        filter 540ms cubic-bezier(0.16, 1, 0.3, 1);
       will-change: transform, opacity, filter;
+    }
+
+    .person-pill.pill-hidden {
+      opacity: 0;
+      transform: translateY(10px) scale(0.9);
+      filter: blur(10px);
     }
 
     .initials {
@@ -534,16 +546,22 @@
   function schedulePillAutoHide(entry) {
     if (entry.pillTimer) clearTimeout(entry.pillTimer);
     if (entry.pillHideTimer) clearTimeout(entry.pillHideTimer);
-    entry.pillEl.style.display = "flex";
-    entry.pillEl.style.opacity = "1";
-    entry.pillEl.style.transform = "";
-    // Show name & relationship for 7 seconds, then fade out cleanly.
+
+    const pill = entry.pillEl;
+    pill.style.display = "flex";
+    pill.classList.add("pill-hidden");
+    pill.classList.remove("glass-sheen");
+    // Force layout so the spring/blur entrance animates cleanly every time.
+    void pill.offsetWidth;
+    pill.classList.add("glass-sheen");
+    pill.classList.remove("pill-hidden");
+
+    // Show name & relationship for 7 seconds, then Apple-style blur/scale fade out.
     entry.pillTimer = setTimeout(() => {
-      entry.pillEl.style.opacity = "0";
-      entry.pillEl.style.transform = "translateY(-6px) scale(0.96)";
+      pill.classList.add("pill-hidden");
       entry.pillHideTimer = setTimeout(() => {
-        entry.pillEl.style.display = "none";
-      }, 500);
+        pill.style.display = "none";
+      }, 540);
     }, 7000);
   }
 
@@ -552,8 +570,7 @@
     wrap.className = "face-anchor";
 
     const pill = document.createElement("div");
-    pill.className = "person-pill glass glass-sheen";
-    pill.style.transition = "opacity 500ms cubic-bezier(0.22, 1, 0.36, 1), transform 500ms cubic-bezier(0.22, 1, 0.36, 1)";
+    pill.className = "person-pill glass pill-hidden";
 
     const initials = document.createElement("div");
     initials.className = "initials";
