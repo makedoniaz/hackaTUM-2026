@@ -531,6 +531,22 @@
     entry.rafId = requestAnimationFrame((t) => stepAnchorFollow(entry, t));
   }
 
+  function schedulePillAutoHide(entry) {
+    if (entry.pillTimer) clearTimeout(entry.pillTimer);
+    if (entry.pillHideTimer) clearTimeout(entry.pillHideTimer);
+    entry.pillEl.style.display = "flex";
+    entry.pillEl.style.opacity = "1";
+    entry.pillEl.style.transform = "";
+    // Show name & relationship for 7 seconds, then fade out cleanly.
+    entry.pillTimer = setTimeout(() => {
+      entry.pillEl.style.opacity = "0";
+      entry.pillEl.style.transform = "translateY(-6px) scale(0.96)";
+      entry.pillHideTimer = setTimeout(() => {
+        entry.pillEl.style.display = "none";
+      }, 500);
+    }, 7000);
+  }
+
   function createPersonEntry(person) {
     const wrap = document.createElement("div");
     wrap.className = "face-anchor";
@@ -560,19 +576,11 @@
     pill.append(initials, meta);
     wrap.append(pill, factsEl);
 
-    // Show name & relationship for the first 7 seconds, then fade out cleanly.
-    const pillTimer = setTimeout(() => {
-      pill.style.opacity = "0";
-      pill.style.transform = "translateY(-6px) scale(0.96)";
-      setTimeout(() => {
-        pill.style.display = "none";
-      }, 500);
-    }, 7000);
-
-    return {
+    const entry = {
       el: wrap,
       pillEl: pill,
-      pillTimer,
+      pillTimer: null,
+      pillHideTimer: null,
       nameEl: name,
       subEl: sub,
       initialsEl: initials,
@@ -586,9 +594,11 @@
       lastStepTime: null,
       factIdsKey: "",
     };
+    schedulePillAutoHide(entry);
+    return entry;
   }
 
-  function renderPeople(people) {
+  function renderPeople(people, forceShowPill = false) {
     const list = (people || []).slice(0, 3).filter((p) => Boolean(p.face_box));
     const keepIds = new Set(list.map((p) => p.profile_id));
 
@@ -596,6 +606,7 @@
       if (!keepIds.has(pid)) {
         if (entry.rafId) cancelAnimationFrame(entry.rafId);
         if (entry.pillTimer) clearTimeout(entry.pillTimer);
+        if (entry.pillHideTimer) clearTimeout(entry.pillHideTimer);
         activePeopleMap.delete(pid);
         entry.el.classList.add("leaving");
         setTimeout(() => entry.el.remove(), 420);
@@ -608,6 +619,8 @@
         entry = createPersonEntry(person);
         activePeopleMap.set(person.profile_id, entry);
         root.appendChild(entry.el);
+      } else if (forceShowPill) {
+        schedulePillAutoHide(entry);
       }
 
       const initialsText =
@@ -912,6 +925,11 @@
     if (message.type === "HUD_SHOW") {
       root.classList.add("visible");
       updateTelemetry(null, message.wsState || "Connecting...");
+    } else if (message.type === "HUD_SHOW_PROFILES") {
+      root.classList.add("visible");
+      for (const entry of activePeopleMap.values()) {
+        schedulePillAutoHide(entry);
+      }
     } else if (message.type === "HUD_HIDE") {
       root.classList.remove("visible");
       renderPeople([]);
@@ -920,7 +938,7 @@
       root.classList.add("visible");
       const data = message.payload;
       if (data?.type === "context_update") {
-        renderPeople(data.active_people);
+        renderPeople(data.active_people, Boolean(message.forceShowPill));
         renderFacts(data.active_people);
         updateTelemetry(data.telemetry, message.wsState);
       } else {

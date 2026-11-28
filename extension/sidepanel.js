@@ -30,6 +30,36 @@ let frameTimer = null;
 let ws = null;
 let frameCount = 0;
 let audioCount = 0;
+const avatarCache = new Map();
+
+async function resolveAvatarDataUrl(url) {
+  if (!url) return null;
+  if (url.startsWith("data:")) return url;
+  if (avatarCache.has(url)) return avatarCache.get(url);
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const mime = res.headers.get("content-type") || "image/jpeg";
+    const buf = await res.arrayBuffer();
+    const dataUrl = `data:${mime};base64,${arrayBufferToBase64(buf)}`;
+    avatarCache.set(url, dataUrl);
+    return dataUrl;
+  } catch {
+    return null;
+  }
+}
+
+async function hydrateAvatars(msg) {
+  if (!Array.isArray(msg?.active_people)) return msg;
+  await Promise.all(
+    msg.active_people.map(async (p) => {
+      if (p.avatar_url) {
+        p.avatar_url = await resolveAvatarDataUrl(p.avatar_url);
+      }
+    })
+  );
+  return msg;
+}
 
 function sendToHud(message) {
   if (!activeTabId) return;
@@ -71,7 +101,7 @@ function connectWebSocket() {
     sendToHud({ type: "HUD_SHOW", wsState: "Connected" });
   });
 
-  ws.addEventListener("message", (event) => {
+  ws.addEventListener("message", async (event) => {
     try {
       const msg = JSON.parse(event.data);
       if (msg.type === "context_update") {
@@ -89,6 +119,7 @@ function connectWebSocket() {
           const self = msg.telemetry.self_filtered ? "Yes" : "No";
           telemFacesEl.textContent = `${faces} / ${self}`;
         }
+        await hydrateAvatars(msg);
         sendToHud({ type: "HUD_UPDATE", payload: msg, wsState: "Connected" });
       } else if (msg.type === "error") {
         console.warn("Backend WS error:", msg);
@@ -267,10 +298,29 @@ previewBtn.addEventListener("click", async () => {
     .executeScript({ target: { tabId: targetTabId }, files: ["hud.js"] })
     .catch(() => {});
 
-  if (mediaStream) return; // When live capture is active, the live profile card is already shown.
+  if (mediaStream) {
+    sendToHud({ type: "HUD_SHOW_PROFILES" });
+    return;
+  }
+
+  let avatarUrl = null;
+  try {
+    const res = await fetch("http://localhost:8000/api/profiles");
+    if (res.ok) {
+      const profiles = await res.json();
+      const first = profiles.find((p) => !p.is_self && p.photos?.length);
+      if (first) {
+        avatarUrl = await resolveAvatarDataUrl(`http://localhost:8000${first.photos[0].url}`);
+      }
+    }
+  } catch {
+    // Fallback to initials if backend is offline.
+  }
+
   sendToHud({
     type: "HUD_UPDATE",
-    wsState: "Mockup Preview",
+    wsState: "Preview Profile",
+    forceShowPill: true,
     payload: {
       type: "context_update",
       active_people: [
@@ -279,6 +329,7 @@ previewBtn.addEventListener("click", async () => {
           name: "Timur",
           relationship: "Your Grandson",
           initials: "TM",
+          avatar_url: avatarUrl,
           last_spoken_human: "3 days ago",
           conversation_starters: [],
           face_box: { x: 0.38, y: 0.24, w: 0.22, h: 0.34 },
