@@ -12,6 +12,10 @@ def default_db_path() -> Path:
     return Path(os.environ.get("CME_DB_PATH", REPO_ROOT / "data" / "memory.db"))
 
 
+def default_photos_dir() -> Path:
+    return Path(os.environ.get("CME_PHOTOS_DIR", REPO_ROOT / "data" / "photos"))
+
+
 def connect(db_path: Path | str) -> sqlite3.Connection:
     conn = sqlite3.connect(str(db_path), check_same_thread=False)
     conn.row_factory = sqlite3.Row
@@ -26,3 +30,12 @@ def init_db(db_path: Path | str) -> sqlite3.Connection:
     conn.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
     conn.commit()
     return conn
+
+
+def touch_last_spoken(conn: sqlite3.Connection, profile_ids, now: str | None = None) -> None:
+    """Set last_spoken for the people seen in a session (SELF profiles are skipped)."""
+    from datetime import datetime, timezone
+    now = now or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    with conn:
+        conn.executemany("UPDATE profiles SET last_spoken = ? WHERE id = ? AND is_self = 0",
+                         [(now, pid) for pid in profile_ids])

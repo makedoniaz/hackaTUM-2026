@@ -20,8 +20,8 @@ class FakeEmbedder:
 
 
 @pytest.fixture
-def client():
-    with TestClient(create_app(":memory:", embedder=FakeEmbedder())) as c:
+def client(tmp_path):
+    with TestClient(create_app(":memory:", embedder=FakeEmbedder(), photos_dir=tmp_path / "photos")) as c:
         yield c
 
 

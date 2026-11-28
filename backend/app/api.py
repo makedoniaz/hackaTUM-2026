@@ -6,9 +6,11 @@ import uuid
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Body, File, Form, HTTPException, Request, Response, UploadFile
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
+from . import photos as photostore
 from .embedder import NoFaceError, embedding_count, pack_embeddings
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
@@ -118,14 +120,93 @@ async def create_profile(
 @router.delete("/profiles/{profile_id}", status_code=204)
 async def delete_profile(profile_id: str, request: Request):
     conn = _conn(request)
+    photo_ids = [r["id"] for r in conn.execute(
+        "SELECT id FROM photos WHERE profile_id = ?", (profile_id,))]
     with conn:
         cur = conn.execute("DELETE FROM profiles WHERE id = ?", (profile_id,))
     if cur.rowcount == 0:
         raise HTTPException(404, "Profile not found")
+    photostore.remove_photo_files(request.app.state.photos_dir, photo_ids)
+    return Response(status_code=204)
+
+
+# ------------------------------------------------------------------ photos
+
+def _photo_dict(row) -> dict:
+    return {"id": row["id"], "caption": row["caption"], "url": f"/api/photos/{row['id']}",
+            "width": row["width"], "height": row["height"]}
+
+
+@router.post("/profiles/{profile_id}/photos", status_code=201)
+async def upload_photo(request: Request, profile_id: str, photo: UploadFile = File(...),
+                       caption: str | None = Form(None)):
+    conn = _conn(request)
+    if conn.execute("SELECT 1 FROM profiles WHERE id = ?", (profile_id,)).fetchone() is None:
+        raise HTTPException(404, "Profile not found")
+    data = await photo.read(MAX_UPLOAD_BYTES + 1)
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise HTTPException(422, "Photo is larger than 10 MB")
+    try:
+        jpeg, w, h = await run_in_threadpool(photostore.sanitize, data)
+    except photostore.InvalidImageError as e:
+        raise HTTPException(422, str(e))
+    pid = str(uuid.uuid4())
+    photos_dir = request.app.state.photos_dir
+    photostore.write_photo(photos_dir, pid, jpeg)
+    try:
+        with conn:
+            conn.execute("INSERT INTO photos (id, profile_id, caption, width, height)"
+                         " VALUES (?, ?, ?, ?, ?)",
+                         (pid, profile_id, (caption or "").strip() or None, w, h))
+    except Exception:
+        photostore.remove_photo_files(photos_dir, [pid])
+        raise
+    return _photo_dict(conn.execute("SELECT * FROM photos WHERE id = ?", (pid,)).fetchone())
+
+
+@router.get("/photos/{photo_id}")
+async def get_photo(photo_id: str, request: Request):
+    if _conn(request).execute("SELECT 1 FROM photos WHERE id = ?", (photo_id,)).fetchone() is None:
+        raise HTTPException(404, "Photo not found")
+    path = photostore.photo_path(request.app.state.photos_dir, photo_id)
+    if not path.is_file():
+        raise HTTPException(404, "Photo not found")
+    return FileResponse(path, media_type="image/jpeg")
+
+
+@router.delete("/photos/{photo_id}", status_code=204)
+async def delete_photo(photo_id: str, request: Request):
+    conn = _conn(request)
+    with conn:
+        cur = conn.execute("DELETE FROM photos WHERE id = ?", (photo_id,))
+    if cur.rowcount == 0:
+        raise HTTPException(404, "Photo not found")
+    photostore.remove_photo_files(request.app.state.photos_dir, [photo_id])
     return Response(status_code=204)
 
 
 # ------------------------------------------------------------------- facts
+
+@router.get("/facts")
+async def list_facts(request: Request, source: str | None = None, since: str | None = None):
+    if source is not None and source not in ("caregiver", "post_call"):
+        raise HTTPException(422, "source must be 'caregiver' or 'post_call'")
+    sql = ("SELECT f.*, p.name AS profile_name FROM facts f"
+           " JOIN profiles p ON p.id = f.profile_id WHERE 1=1")
+    args: list = []
+    if source is not None:
+        sql += " AND f.source = ?"
+        args.append(source)
+    if since is not None:
+        try:
+            datetime.fromisoformat(since.replace("Z", "+00:00"))
+        except ValueError:
+            raise HTTPException(422, "since must be an ISO-8601 UTC timestamp")
+        sql += " AND f.created_at >= ?"
+        args.append(since)
+    rows = _conn(request).execute(sql + " ORDER BY f.created_at, f.id", args).fetchall()
+    return [{**_fact_dict(r), "profile_name": r["profile_name"]} for r in rows]
+
 
 class FactIn(BaseModel):
     display_text: str = Field(min_length=1)
