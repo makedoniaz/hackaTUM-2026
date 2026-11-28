@@ -29,8 +29,8 @@ The sponsor and team sections sit directly on the page (no card).
 The sponsor section says the project is sponsored by IMC, with one line about IMC's giving ("health and education
 programmes", per IMC's own foundation pages; no public IMC link to dementia was found, so none is claimed).
 The photo `assets/imc-room-to-read.jpg` is from [IMC's foundation page](https://imc.com/eu/foundation/) (a Room to
-Read classroom), resized, credited in the footer. Team photos are 480x600 (4:5) portrait crops in
-`assets/members/<name>.jpg`.
+Read classroom), resized, shown in black and white via CSS, credited in the footer. Team photos are 480x600 (4:5) crops in
+`assets/members/<name>.jpg`, shown as circles with the role written around them (SVG text, `app.js`).
 
 ## Hero screenshot (`assets/call-demo.jpg`)
 A real render of `extension/hud.js` over a mock call. `tools/call-mock.html` loads the HUD with a stubbed
