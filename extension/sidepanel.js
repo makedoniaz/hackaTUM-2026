@@ -206,21 +206,26 @@ async function startCapture(streamId, tabId = null) {
     const source = audioCtx.createMediaStreamSource(mediaStream);
     source.connect(audioCtx.destination);
 
-    await audioCtx.audioWorklet.addModule("pcm-worklet.js");
-    workletNode = new AudioWorkletNode(audioCtx, "pcm-16k-processor");
-    workletNode.port.onmessage = (event) => {
-      const dataB64 = arrayBufferToBase64(event.data);
-      if (dataB64.length > MAX_AUDIO_B64_CHARS) return;
-      audioCount += 1;
-      audioCountEl.textContent = String(audioCount);
-      sendJson({
-        type: "audio_chunk",
-        timestamp_ms: Date.now(),
-        sample_rate: 16000,
-        data_b64: dataB64,
-      });
-    };
-    source.connect(workletNode);
+    try {
+      await audioCtx.audioWorklet.addModule(chrome.runtime.getURL("pcm-worklet.js"));
+      workletNode = new AudioWorkletNode(audioCtx, "pcm-16k-processor");
+      workletNode.port.onmessage = (event) => {
+        const dataB64 = arrayBufferToBase64(event.data);
+        if (dataB64.length > MAX_AUDIO_B64_CHARS) return;
+        audioCount += 1;
+        audioCountEl.textContent = String(audioCount);
+        sendJson({
+          type: "audio_chunk",
+          timestamp_ms: Date.now(),
+          sample_rate: 16000,
+          data_b64: dataB64,
+        });
+      };
+      source.connect(workletNode);
+    } catch (workletErr) {
+      // Do not abort video face-tracking if AudioWorklet fails on a stale sidepanel context.
+      console.warn("AudioWorklet unavailable:", workletErr);
+    }
 
     videoEl.srcObject = mediaStream;
     await videoEl.play();
