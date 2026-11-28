@@ -106,21 +106,24 @@
       color: rgba(255, 255, 255, 0.85);
     }
 
-    /* Bottom-left contextual fact cards */
+    /* Lower-center contextual pop-up cards */
     .facts-stack {
       position: fixed;
-      bottom: 24px;
-      left: 24px;
+      bottom: 12vh;
+      left: 50%;
+      transform: translateX(-50%);
       display: flex;
       flex-direction: column;
+      align-items: center;
       gap: 12px;
-      max-width: min(460px, 44vw);
+      max-width: min(520px, 70vw);
     }
 
     .fact-card {
       position: relative;
-      padding: 20px 26px;
+      padding: 20px 28px;
       border-radius: 24px;
+      text-align: center;
       animation: cme-enter 500ms cubic-bezier(0.22, 1, 0.36, 1) both;
     }
 

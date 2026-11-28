@@ -11,6 +11,7 @@ const frameCountEl = document.getElementById("frame-count");
 const audioCountEl = document.getElementById("audio-count");
 const errorMsgEl = document.getElementById("error-msg");
 const reconnectBtn = document.getElementById("reconnect-btn");
+const previewBtn = document.getElementById("preview-btn");
 const endBtn = document.getElementById("end-btn");
 const videoEl = document.getElementById("capture-video");
 const telemModeEl = document.getElementById("telem-mode");
@@ -251,6 +252,53 @@ endBtn.addEventListener("click", () => {
 
 reconnectBtn.addEventListener("click", () => {
   connectWebSocket();
+});
+
+previewBtn.addEventListener("click", async () => {
+  let targetTabId = activeTabId;
+  if (!targetTabId) {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    targetTabId = tab?.id ?? null;
+    activeTabId = targetTabId;
+  }
+  if (!targetTabId) return;
+
+  await chrome.scripting
+    .executeScript({ target: { tabId: targetTabId }, files: ["hud.js"] })
+    .catch(() => {});
+
+  sendToHud({
+    type: "HUD_UPDATE",
+    wsState: "Mockup Preview",
+    payload: {
+      type: "context_update",
+      active_people: [
+        {
+          profile_id: "mockup-timur",
+          name: "Timur",
+          relationship: "Your Grandson",
+          initials: "TM",
+          last_spoken_human: "3 days ago",
+          conversation_starters: [],
+          highlighted_facts: [
+            {
+              fact_id: "mockup-fact-1",
+              display_text: "This is Timur. Your grandson",
+              triggered_by: "mockup",
+              expires_in_ms: 15000,
+            },
+          ],
+        },
+      ],
+      telemetry: {
+        vision_latency_ms: 28,
+        asr_latency_ms: 145,
+        processing_mode: "100% LOCAL (MOCKUP)",
+        faces_detected: 2,
+        self_filtered: true,
+      },
+    },
+  });
 });
 
 chrome.runtime.onMessage.addListener((message) => {
