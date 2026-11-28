@@ -576,3 +576,25 @@ textarea { min-height: 78px; resize: vertical; line-height: 1.5; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition: none !important; }
 }
+
+/* ------------------------------------------------------------ speech test (asr-test.js) */
+.asr-stack { display: grid; gap: 18px; align-content: start; }
+.asr-stack > .card .row-actions + .row-actions { margin-top: 14px; }
+.asr-controls label { display: inline-flex; align-items: center; gap: 10px; }
+.asr-controls select {
+  min-width: 220px; padding: 9px 14px; border-radius: var(--radius-sm); border: 0;
+  background: rgba(0, 0, 0, 0.22); color: var(--ink); font: inherit; font-size: 14px;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+.asr-controls select:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--amber), 0 0 0 4px rgba(251, 191, 36, 0.18); }
+.asr-transcript { min-height: 96px; max-height: 340px; overflow-y: auto; font-size: 18px; line-height: 1.6; margin-bottom: 10px; }
+.asr-partial { color: var(--ink-3); font-style: italic; }
+.asr-transcript mark, .asr-hit mark { background: var(--amber-soft); color: var(--amber-2); border-radius: 6px; padding: 0 4px; box-shadow: inset 0 0 0 1px var(--amber-line); }
+.asr-level { height: 6px; background: var(--fill); border-radius: 999px; margin-top: 16px; overflow: hidden; }
+.asr-level div { height: 100%; width: 0; background: var(--ok); transition: width 0.2s; }
+.asr-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; align-items: start; }
+.asr-hit { display: flex; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+.asr-hit:first-child { border-top: 0; padding-top: 0; }
+.asr-chunks { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.asr-chunks th { text-align: left; font-weight: 600; color: var(--ink-3); padding: 0 8px 8px; }
+.asr-chunks td { text-align: left; padding: 7px 8px; border-top: 1px solid var(--line); color: var(--ink-2); }

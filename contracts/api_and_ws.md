@@ -99,6 +99,53 @@ Machine-readable JSON Schema for all WebSocket messages: [`ws_messages.schema.js
 
 ---
 
+### 1.3 Speech test (`ws://localhost:8000/ws/asr-test`, T-31)
+
+Backend of the caregiver dashboard's **Speech test** view (`#/asr-test`). Runs the same streaming ASR + keyword code as `/ws/session`, matching against the keywords of **all** enrolled facts (also sent as ASR hotwords). Test audio and transcripts stay in RAM only: nothing is written to disk or the DB and nothing is logged; disconnecting discards everything. Never used by the extension.
+
+**Client -> Server**
+1. `audio_chunk`: identical to §1.1 (16 kHz mono int16, same limits/validation). The dashboard sends 250 ms chunks.
+2. `{"type": "set_model", "model": "small.en"}`: switch this connection to another model from `available_models` (loaded on demand, first use may download it; the live call keeps using the default). The transcript restarts.
+3. `{"type": "reset"}`: clear the transcript. Answered with `asr_status`.
+
+**Server -> Client**
+1. `asr_status`: on connect (first with `loading: true` while the default model loads), around `set_model`, and after `reset`.
+   ```json
+   {
+     "type": "asr_status",
+     "model": "parakeet-tdt-0.6b-v2",
+     "device": "cpu",
+     "loading": false,
+     "available_models": ["parakeet-tdt-0.6b-v2", "large-v3-turbo", "distil-large-v3", "small.en", "base.en"],
+     "keywords": ["dog", "max", "munich"],
+     "error": null
+   }
+   ```
+   `device`: `"cpu" | "cuda" | "unloaded"`. `available_models[0]` is the server default (`CME_ASR_MODEL`). `error` is a human-readable string when a model failed to load (the previous model stays active), else `null`.
+2. `asr_result`: after every ASR step (about once per second while speech is heard; nothing is sent for silence).
+   ```json
+   {
+     "type": "asr_result",
+     "text": "did you walk max today",
+     "final": false,
+     "transcript": "hi it's me did you walk max today",
+     "committed": "hi it's me",
+     "partial": "did you walk max today",
+     "latency_ms": 310,
+     "audio_ms": 2400,
+     "model": "parakeet-tdt-0.6b-v2",
+     "device": "cpu",
+     "keyword_hits": [
+       {"keyword": "max", "fact_id": "a7c9e2d4-...", "display_text": "Max is Lukas's Golden Retriever",
+        "profile_id": "3f2b8c1e-...", "profile_name": "Lukas"}
+     ]
+   }
+   ```
+   `text` is the hypothesis for the current utterance (`final: false` = still being spoken and may change; `final: true` = appended to `committed`). `transcript` = `committed` + `partial`. `latency_ms` is pure ASR time for this step, or `null` when a final reused the last partial unchanged. `audio_ms` is the length of the audio that was transcribed. `keyword_hits` are the facts whose keywords occur in `text`.
+3. `error`: as in §1.2 (`invalid_payload` for bad messages or unknown models; `asr_failed` when the model threw). Non-fatal.
+
+---
+
 ## 2. REST API (`http://localhost:8000`)
 
 **Error shape (all REST endpoints):** non-2xx responses return `{"detail": "Human-readable message"}` (FastAPI default). Codes: `400`/`422` invalid input (e.g. no face detected), `404` unknown id.

@@ -205,8 +205,8 @@ function cameraWidget(onCapture, { guide } = {}, ...extra) {
 }
 
 // ----------------------------------------------------------------- router
-const routes = { people: renderPeople, add: renderAdd, pending: renderPending };
-const titles = { people: "People", add: "Add person", pending: "Pending updates" };
+const routes = { people: renderPeople, add: renderAdd, pending: renderPending, "asr-test": renderAsrTest };  // asr-test.js
+const titles = { people: "People", add: "Add person", pending: "Pending updates", "asr-test": "Speech test" };
 let firstRoute = true;
 
 function route() {
