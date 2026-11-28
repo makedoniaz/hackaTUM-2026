@@ -275,10 +275,10 @@ async function startCapture(streamId, tabId = null) {
       if (playErr?.name !== "AbortError") throw playErr;
     }
 
-    connectWebSocket();
-    frameTimer = setInterval(captureAndSendFrame, FRAME_INTERVAL_MS);
     sessionLive = true;
     sessionUrl = null;
+    connectWebSocket();
+    frameTimer = setInterval(captureAndSendFrame, FRAME_INTERVAL_MS);
     if (activeTabId) {
       chrome.tabs
         .get(activeTabId)
@@ -364,14 +364,35 @@ reconnectBtn.addEventListener("click", () => {
 });
 
 newSessionBtn.addEventListener("click", async () => {
-  let targetTabId = activeTabId;
-  if (!targetTabId) {
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    targetTabId = tab?.id ?? null;
-    activeTabId = targetTabId;
+  if (sessionLive) {
+    if (activeTabId) sendToHud({ type: "HUD_RESET_SESSION" });
+    return;
   }
+
+  const [currentTab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const targetTabId = currentTab?.id ?? activeTabId;
   if (!targetTabId) return;
-  sendToHud({ type: "HUD_RESET_SESSION" });
+  activeTabId = targetTabId;
+
+  setError("");
+  newSessionBtn.disabled = true;
+  try {
+    const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId });
+    await chrome.scripting
+      .executeScript({ target: { tabId: targetTabId }, files: ["hud.js"] })
+      .catch(() => {});
+    sendToHud({ type: "HUD_RESET_SESSION" });
+    await startCapture(streamId, targetTabId);
+  } catch (err) {
+    const msg = err?.message || "Failed to restart tab capture.";
+    setError(
+      msg.includes("invoked")
+        ? "Click the extension icon in the toolbar to grant capture permission for this tab."
+        : msg
+    );
+  } finally {
+    newSessionBtn.disabled = false;
+  }
 });
 
 let asrDebugVisible = false;
