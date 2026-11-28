@@ -413,9 +413,6 @@
   root.className = "hud-root";
   root.setAttribute("aria-live", "polite");
 
-  const peopleStack = document.createElement("div");
-  peopleStack.className = "people-stack";
-
   const factsStack = document.createElement("div");
   factsStack.className = "facts-stack";
 
@@ -473,7 +470,7 @@
 
   controlBar.append(gearBtn, endCallBtn);
   controlsWrap.append(telemetryDrawer, controlBar);
-  root.append(peopleStack, factsStack, controlsWrap);
+  root.append(factsStack, controlsWrap);
   shadow.append(style, root);
 
   const factExpiryTimers = new Map();
@@ -536,10 +533,11 @@
 
   function createPersonEntry(person) {
     const wrap = document.createElement("div");
-    wrap.className = person.face_box ? "face-anchor" : "person-entry";
+    wrap.className = "face-anchor";
 
     const pill = document.createElement("div");
     pill.className = "person-pill glass glass-sheen";
+    pill.style.transition = "opacity 500ms cubic-bezier(0.22, 1, 0.36, 1), transform 500ms cubic-bezier(0.22, 1, 0.36, 1)";
 
     const initials = document.createElement("div");
     initials.className = "initials";
@@ -562,13 +560,24 @@
     pill.append(initials, meta);
     wrap.append(pill, factsEl);
 
+    // Show name & relationship for the first 7 seconds, then fade out cleanly.
+    const pillTimer = setTimeout(() => {
+      pill.style.opacity = "0";
+      pill.style.transform = "translateY(-6px) scale(0.96)";
+      setTimeout(() => {
+        pill.style.display = "none";
+      }, 500);
+    }, 7000);
+
     return {
       el: wrap,
+      pillEl: pill,
+      pillTimer,
       nameEl: name,
       subEl: sub,
       initialsEl: initials,
       factsEl,
-      anchored: Boolean(person.face_box),
+      anchored: true,
       curX: null,
       curY: null,
       targetX: 0,
@@ -580,12 +589,13 @@
   }
 
   function renderPeople(people) {
-    const list = (people || []).slice(0, 3);
+    const list = (people || []).slice(0, 3).filter((p) => Boolean(p.face_box));
     const keepIds = new Set(list.map((p) => p.profile_id));
 
     for (const [pid, entry] of activePeopleMap.entries()) {
       if (!keepIds.has(pid)) {
         if (entry.rafId) cancelAnimationFrame(entry.rafId);
+        if (entry.pillTimer) clearTimeout(entry.pillTimer);
         activePeopleMap.delete(pid);
         entry.el.classList.add("leaving");
         setTimeout(() => entry.el.remove(), 420);
@@ -594,28 +604,10 @@
 
     for (const person of list) {
       let entry = activePeopleMap.get(person.profile_id);
-      const wantsAnchor = Boolean(person.face_box);
       if (!entry) {
         entry = createPersonEntry(person);
         activePeopleMap.set(person.profile_id, entry);
-        if (wantsAnchor) {
-          root.appendChild(entry.el);
-        } else {
-          peopleStack.appendChild(entry.el);
-        }
-      } else if (entry.anchored !== wantsAnchor) {
-        entry.anchored = wantsAnchor;
-        entry.el.className = wantsAnchor ? "face-anchor" : "person-entry";
-        if (wantsAnchor) {
-          root.appendChild(entry.el);
-        } else {
-          if (entry.rafId) cancelAnimationFrame(entry.rafId);
-          entry.rafId = null;
-          entry.curX = null;
-          entry.curY = null;
-          entry.el.style.transform = "";
-          peopleStack.appendChild(entry.el);
-        }
+        root.appendChild(entry.el);
       }
 
       entry.initialsEl.textContent =
@@ -627,7 +619,7 @@
       }
       entry.subEl.textContent = parts.filter(Boolean).join(" · ");
 
-      if (wantsAnchor && person.face_box) {
+      if (person.face_box) {
         const { tx, ty } = computeAnchorTarget(person.face_box, entry.el);
         if (entry.curX === null) {
           entry.targetX = tx;
