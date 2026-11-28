@@ -3,20 +3,44 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Caregiver Dashboard</title>
+  <meta name="color-scheme" content="dark">
+  <title>Memory Engine · Caregiver</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <aside class="nav">
-    <h1>Memory Engine</h1>
-    <p class="sub">Caregiver dashboard</p>
-    <a href="#/people" data-route="people">People</a>
-    <a href="#/add" data-route="add">Add person</a>
-    <a href="#/pending" data-route="pending">Pending updates <span id="pending-badge" class="badge" hidden></span></a>
-    <p class="note">100% local. Face photos are never stored, only embeddings.</p>
-  </aside>
-  <main id="view"></main>
-  <div id="toast" role="status" hidden></div>
+  <a class="skip" href="#view">Skip to content</a>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="#/people">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-text">
+          <span class="brand-name">Memory Engine</span>
+          <span class="brand-sub">Caregiver dashboard</span>
+        </span>
+      </a>
+      <nav class="nav" aria-label="Main">
+        <a href="#/people" data-route="people">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>People</span>
+        </a>
+        <a href="#/add" data-route="add">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>
+          <span>Add person</span>
+        </a>
+        <a href="#/pending" data-route="pending">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
+          <span>Pending updates</span>
+          <span id="pending-badge" class="badge" hidden></span>
+        </a>
+      </nav>
+      <p class="privacy">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        <span>Runs 100% locally. Face photos are never stored, only embeddings.</span>
+      </p>
+    </aside>
+    <main id="view" tabindex="-1"></main>
+  </div>
+  <div id="toasts" aria-live="polite"></div>
   <script src="app.js"></script>
 </body>
 </html>
