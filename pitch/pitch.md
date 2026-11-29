@@ -4,7 +4,7 @@ Deck: `showcase/pitch.html`. **Open it from disk** (double-click → `file:///�
 Arrows or clicker to move, `R` replays the wheel, `M` toggles sound (ringtone and video sound too).
 Facts and sources: `pitch/research.md`. Track: IMC **IM-CHANGE**, *"Use technology to create positive social impact"*.
 
-**Speakers:** **A** = personal story and scale (slides 2–3). **B** = opener, IMC, demo, important people (slides 1, 4–6). Second brain, principles, distribution and close (slides 7–10): either, or split.
+**Speakers:** **A** = personal story and scale (slides 2–3). **B** = opener, IMC, demo, important people, facts (slides 1, 4–7). Second brain, principles, distribution and close (slides 8–11): either, or split.
 Assign names before the first rehearsal.
 
 **Demo video:** `showcase/assets/videos/recognition.mp4` is *not* in git (31 MB, shows our faces).
@@ -14,8 +14,11 @@ Copy it onto the presentation laptop by hand. Slide 5 plays it. If it's missing,
 Slide 6 plays it once, with sound. If it's missing, slide 6 shows "Video not found" and the deck carries on.
 
 **Memory Graph video:** `showcase/assets/videos/tree.mp4` (34 MB, screen recording of the dashboard's Memory Graph) is also *not* in git.
-Slides 7 and 8 both play it, muted and looping; it carries on from slide 7 to slide 8 without restarting.
+Slides 8 and 9 both play it, muted and looping; it carries on from slide 8 to slide 9 without restarting.
 If it's missing, both slides show a calm "Memory Graph" placeholder in the same frame.
+
+**Facts video:** `showcase/assets/videos/facts.mp4` (13 MB, 14 s, with sound; the first second of the raw clip is cut) is *not* in git either.
+Slide 7 plays it once, with sound, and holds its last frame. If it's missing, slide 7 shows "Video not found".
 
 ## Run of show
 
@@ -27,10 +30,11 @@ If it's missing, both slides show a calm "Memory Graph" placeholder in the same 
 | 1:05 – 1:27 | 4 · IMC: Turning giving into daily dignity | B | IMC already supports Alzheimer's causes → **"…so, for IMC's challenge, we built this."** |
 | 1:27 – 1:52 | 5 · *(pitch black)* incoming call → demo video | B | Next → ringtone + call from Jafar → click **Accept** → 13 s video → next → video slides left, two take-aways |
 | 1:52 – 2:14 | 6 · *(swipe)* important-people video → "A name comes up." | B | 15 s video with sound (stay quiet) → it moves aside by itself → people loaded from memory, with photos and facts |
-| 2:14 – 2:32 | 7 · A second brain, grown by family. | A or B | Caregiver side: Memory Graph, add people, learns from calls (tree video) |
-| 2:32 – 2:50 | 8 · Private by design. Glasses next. | A or B | Local only, no face photos, never guesses; next: smart glasses (same video carries on) |
-| 2:50 – 3:05 | 9 · Free for every family. Built for charities. | A or B | Distribution |
-| 3:05 – 3:21 | 10 · Thank you (team + QR) | both | Close and ask |
+| 2:14 – 2:30 | 7 · *(swipe)* facts video → "A topic comes up." | B | 14 s video with sound (stay quiet) → facts about Jafar pop up beside his face |
+| 2:30 – 2:48 | 8 · A second brain, grown by family. | A or B | Caregiver side: Memory Graph, add people, learns from calls (tree video) |
+| 2:32 – 2:50 | 9 · Private by design. Glasses next. | A or B | Local only, no face photos, never guesses; next: smart glasses (same video carries on) |
+| 2:50 – 3:05 | 10 · Free for every family. Built for charities. | A or B | Distribution |
+| 3:05 – 3:21 | 11 · Thank you (team + QR) | both | Close and ask |
 
 ### Demo slide controls (slide 5)
 1. Arrive on slide 5: the screen is **completely black** (no progress bar, controls hidden until you hover them).
@@ -142,9 +146,24 @@ When it ends, the video moves aside and the panel appears by itself. Then speak:
 >
 > *(optional, if time:)* "Everything it shows was put there or approved by the family, and it never leaves the device."
 
-Then press **next** for slide 7.
+Then press **next**: the slide swipes left into slide 7.
 
-## Slide 7: A second brain (A or B, ~18 s)
+## Slide 7: Facts during the call (B, ~16 s)
+
+On screen: "A topic comes up. Anchor remembers." · Listens for what matters · Finds the matching fact · Shows it beside their face,
+next to the facts recording (`facts.mp4`). The video starts by itself after the swipe, plays once with sound and holds its last frame.
+Video timeline (14 s): Jafar talks; "Jafar is moving to New York soon" and then "Jafar hurt his leg during football match last Tuesday"
+appear as small cards next to his face. **Stay quiet while it plays.** Then:
+
+> **B:** "And it works for topics too. When something comes up, like New York or football, Anchor finds the fact the family saved
+> and shows it right next to his face for a few seconds. So grandma can ask: *How's the leg?*"
+
+Wording: facts come from the family or from post-call suggestions a relative approved. Matching is keyword-based on the live transcript
+(contracts: `highlighted_facts`, max 2 per person, shown for 15 s).
+
+Then press **next**: the slide swipes left into slide 8.
+
+## Slide 8: A second brain (A or B, ~18 s)
 
 On screen: "A second brain, grown by family." · People, facts, connections · Family adds new people · Learns from every call,
 next to the Memory Graph recording (`tree.mp4`) from the caregiver dashboard.
@@ -157,9 +176,9 @@ next to the Memory Graph recording (`tree.mp4`) from the caregiver dashboard.
 Wording: speech recognition is NVIDIA **Parakeet**, running locally on the CPU (README "Speech recognition").
 New facts are *suggested* after the call and need a relative's approval; never say Anchor adds them by itself.
 
-## Slide 8: Private by design. Glasses next. (A or B, ~18 s)
+## Slide 9: Private by design. Glasses next. (A or B, ~18 s)
 
-On screen: 100% local · zero cloud · No face photos kept · Never guesses · Next: smart glasses. The video keeps playing from slide 7.
+On screen: 100% local · zero cloud · No face photos kept · Never guesses · Next: smart glasses. The video keeps playing from slide 8.
 
 > "We built it private by design. Every model runs on the device, nothing goes to a cloud. Face photos are turned into
 > embeddings and deleted, and if Anchor isn't sure who someone is, it shows nothing."
@@ -170,15 +189,15 @@ On screen: 100% local · zero cloud · No face photos kept · Never guesses · N
 
 Honest about "offline": all AI runs locally, but the Meet call itself of course uses the internet.
 
-## Slide 9: Distribution (A or B, ~15 s)
+## Slide 10: Distribution (A or B, ~15 s)
 
 > "Anchor will always be free for families. Instead of selling it, we distribute it through the organisations
 > families already turn to: Alzheimer societies, dementia networks and research centres like these.
 > We've already started reaching out to Alzheimer associations in Munich."
 
-(The future part moved to slide 8.)
+(The future part moved to slide 9.)
 
-## Slide 10: Close (~16 s)
+## Slide 11: Close (~16 s)
 
 > **B:** "Memory fades, but connection doesn't have to. We're Jafar and Timur, and this is Anchor.
 > Scan the code to see it, and thank you."
@@ -207,10 +226,10 @@ Honest about "offline": all AI runs locally, but the Meet call itself of course 
 ## What we are still missing
 **Deck**
 1. ~~No demo slide~~ Done (#46/#47): slide 5 plays the recorded demo behind a mock incoming call, and slide 6 plays the important-people video (#50). Still to do: **copy `recognition.mp4` and `important_people.mp4` onto the presentation laptop** and play the slide once there **with sound** (ringtone volume, video audio, projector speakers).
-2. ~~No caregiver side~~ Done (#49): slide 7 shows the Memory Graph recording. **Copy `tree.mp4` onto the presentation laptop** too.
-3. ~~Privacy is mostly spoken~~ Done (#49): slide 8 shows local-only, no face photos and never-guess. Still expect a privacy question.
-4. **Timing:** with slides 7 and 8 the run of show is about 3:20. Trim to 3:00: e.g. keep slide 6 to the main line (skip the optional sentence)
-   (approval and local-only are now on slides 7 and 8) and shorten the story on slide 2.
+2. ~~No caregiver side~~ Done (#49): slide 8 shows the Memory Graph recording. **Copy `tree.mp4` onto the presentation laptop** too.
+3. ~~Privacy is mostly spoken~~ Done (#49): slide 9 shows local-only, no face photos and never-guess. Still expect a privacy question.
+4. **Timing:** with slides 8 and 9 plus the facts slide the run of show is about 3:35. Trim to 3:00: e.g. keep slide 6 to the main line (skip the optional sentence)
+   (approval and local-only are now on slides 8 and 9) and shorten the story on slide 2.
 5. **Demo fallback:** the deck no longer needs a live Meet call, which already removes the biggest risk. If the video file is missing, slide 5 says so; keep a copy on a USB stick.
 6. **QR code:** check with two phones that `QR.jpeg` opens https://cme-showcase.pages.dev.
 7. **PDF export** of the deck for the presentation laptop (#19). The videos won't be in a PDF, so the HTML deck is the main path.

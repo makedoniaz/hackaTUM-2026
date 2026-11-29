@@ -778,7 +778,8 @@
       color: var(--ink);
     }
     #slide-call[data-state="missing"] .call-missing,
-    #slide-people[data-state="missing"] .call-missing {
+    #slide-people[data-state="missing"] .call-missing,
+    #slide-facts[data-state="missing"] .call-missing {
       display: flex;
     }
 
@@ -874,7 +875,13 @@
       border-radius: 18px;
       background: #0b0e14;
     }
-    #slide-people[data-state="missing"] .people-video { visibility: hidden; }
+    #slide-people[data-state="missing"] .people-video,
+    #slide-facts[data-state="missing"] .people-video { visibility: hidden; }
+
+    /* FACTS SLIDE (after important people): same layout as slide 6, facts.mp4 is 2674×1980. */
+    #slide-facts .people-video {
+      aspect-ratio: 2674 / 1980;
+    }
 
     /* ===========================================
        SWIPE TRANSITION (slides with data-swipe-next → the next slide, forwards only): instead of the
@@ -885,6 +892,7 @@
        =========================================== */
     #slide-call,
     #slide-people,
+    #slide-facts,
     #slide-brain {
       will-change: transform;
     }
@@ -1627,6 +1635,57 @@
       </section>
 
       <!-- ===========================================
+           FACTS SLIDE (after important people): a topic comes up on the call → Anchor shows the
+           matching fact next to the person's face. Same layout and states as the important-people
+           slide; facts.mp4 is gitignored, so place it in assets/videos/ on the presentation laptop.
+           Plain spans/divs on purpose (no h2/p/.eyebrow), so the inline editor's index is unchanged.
+           =========================================== -->
+      <section class="slide" id="slide-facts" data-state="idle" data-swipe-next aria-label="Anchor shows facts about the person when a topic comes up">
+        <div class="ambient" aria-hidden="true"></div>
+        <div class="slide-inner">
+          <div class="topbar people-eyebrow-row">
+            <span class="eyebrow-static">During the call · Facts</span>
+            <span class="brand-tag">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.6"/><path d="M12 7.6V21M8 11h8M4.5 13.5a7.5 7.5 0 0 0 15 0"/></svg>
+              Anchor
+            </span>
+          </div>
+
+          <div class="people-split">
+            <div class="people-panel">
+              <span class="people-title">A topic comes up.<br /><em>Anchor remembers.</em></span>
+              <div class="people-point glass-card">
+                <span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span>
+                <div><span class="people-point-title">Listens for what matters</span><span class="people-point-sub">“New York” or “football” comes up on the call</span></div>
+              </div>
+              <div class="people-point glass-card">
+                <span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9.5 13h6M9.5 17h4"/></svg></span>
+                <div><span class="people-point-title">Finds the matching fact</span><span class="people-point-sub">“Jafar is moving to New York soon”</span></div>
+              </div>
+              <div class="people-point glass-card">
+                <span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg></span>
+                <div><span class="people-point-title">Shows it beside their face</span><span class="people-point-sub">A quiet card that fades after a few seconds</span></div>
+              </div>
+            </div>
+
+            <figure class="people-shot glass-card">
+              <video class="people-video" src="assets/videos/facts.mp4" preload="auto" playsinline
+                     aria-label="Recording: during a call Anchor shows facts about Jafar next to his face"></video>
+              <div class="call-missing">
+                Video not found.
+                <code>showcase/assets/videos/facts.mp4</code>
+              </div>
+            </figure>
+          </div>
+
+          <footer class="slide-foot">
+            <span>Facts saved by family, or learned after earlier calls</span>
+            <span>Speech stays on the device · nothing is recorded</span>
+          </footer>
+        </div>
+      </section>
+
+      <!-- ===========================================
            WHAT ANCHOR DOES (HIDDEN since #50, replaced by the important-people slide): recognise · recall · remind.
            The picture is a still of the demo video (the birthday-reminder moment), read straight from
            the gitignored video file, so no extra image is committed. Falls back to call-demo.jpg.
@@ -2361,11 +2420,11 @@
     })();
 
     /* ===========================================
-       IMPORTANT PEOPLE SLIDE: idle → playing → ended (holds its last frame). No inner steps:
-       enter() on arriving (after the swipe has landed), reset() on leaving.
+       FRAMED VIDEO SLIDES (important people, facts): idle → playing → ended (holds its last frame).
+       No inner steps: enter() on arriving (after the swipe has landed), reset() on leaving.
        =========================================== */
-    const peopleDemo = (() => {
-      const slide = document.getElementById('slide-people');
+    const makeVideoSlide = (id) => {
+      const slide = document.getElementById(id);
       const video = slide.querySelector('.people-video');
       const setState = (s) => { slide.dataset.state = s; };
       const state = () => slide.dataset.state;
@@ -2390,7 +2449,8 @@
       video.addEventListener('error', () => { if (state() === 'playing') setState('missing'); });
 
       return { enter, reset, slide };
-    })();
+    };
+    const videoSlides = ['slide-people', 'slide-facts'].map(makeVideoSlide);
 
     /* ===========================================
        MEMORY GRAPH VIDEO (tree.mp4) ON THE SECOND-BRAIN + PRINCIPLES SLIDES
@@ -2556,7 +2616,7 @@
         const changed = next !== this.currentSlide || forcePlay;
         const from = this.slides[this.currentSlide];
         const to = this.slides[next];
-        // Forwards from a slide marked data-swipe-next (call demo, important people) swipes instead of crossfading.
+        // Forwards from a slide marked data-swipe-next (call demo, important people, facts) swipes instead of crossfading.
         const swipe = changed && !forcePlay && next === this.currentSlide + 1 && from.hasAttribute('data-swipe-next');
         this.currentSlide = next;
 
@@ -2586,8 +2646,10 @@
           const later = (fn) => { if (swipe) this.afterSwipe.push(fn); else fn(); };
           this.afterSwipe = this.afterSwipe || [];
           later(() => callDemo.reset());
-          later(() => peopleDemo.reset());
-          if (to === peopleDemo.slide) later(() => peopleDemo.enter());
+          videoSlides.forEach((v) => {
+            later(() => v.reset());
+            if (to === v.slide) later(() => v.enter());
+          });
           if (this.currentSlide === 0) {
             anchorIntro.play();
           } else {
