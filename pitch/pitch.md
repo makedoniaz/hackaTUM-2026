@@ -28,9 +28,9 @@ Slide 7 plays it once, with sound, and holds its last frame. If it's missing, sl
 | 0:12 – 0:50 | 2 · Memory fades. Connection shouldn't. | A | Personal story |
 | 0:50 – 1:05 | 3 · Not one family. Millions. | A | World + Germany figures |
 | 1:05 – 1:27 | 4 · IMC: Turning giving into daily dignity | B | IMC already supports Alzheimer's causes → **"…so, for IMC's challenge, we built this."** |
-| 1:27 – 1:52 | 5 · *(pitch black)* incoming call → demo video | B | Next → ringtone + call from Jafar → click **Accept** → 13 s video → next → video slides left, two take-aways |
-| 1:52 – 2:14 | 6 · *(swipe)* important-people video → "A name comes up." | B | 15 s video with sound (stay quiet) → it moves aside by itself → people loaded from memory, with photos and facts |
-| 2:14 – 2:30 | 7 · *(swipe)* facts video → "A topic comes up." | B | 14 s video with sound (stay quiet) → facts about Jafar pop up beside his face |
+| 1:27 – 1:52 | 5 · *(pitch black)* incoming call → demo video | B | Next → ringtone + call from Jafar → click **Accept** → 13 s video → next → "Every face, with a name." (video moves into a frame on the right) |
+| 1:52 – 2:14 | 6 · "Talk about someone. See who they are." + important-people video | B | 15 s video with sound (stay quiet) → people loaded from memory, with photos and facts |
+| 2:14 – 2:30 | 7 · "The little things, remembered." + facts video | B | 14 s video with sound (stay quiet) → facts about Jafar pop up beside his face |
 | 2:30 – 2:48 | 8 · A second brain, grown by family. | A or B | Caregiver side: Memory Graph, add people, learns from calls (tree video) |
 | 2:32 – 2:50 | 9 · Private by design. Glasses next. | A or B | Local only, no face photos, never guesses; next: smart glasses (same video carries on) |
 | 2:50 – 3:05 | 10 · Free for every family. Built for charities. | A or B | Distribution |
@@ -40,22 +40,22 @@ Slide 7 plays it once, with sound, and holds its last frame. If it's missing, sl
 1. Arrive on slide 5: the screen is **completely black** (no progress bar, controls hidden until you hover them).
 2. Press **next** (arrow, space or clicker): the ringtone starts and the incoming call fades in slowly over about 2 s
    (label → photo → name → "Your grandson" → buttons).
-3. **Click Accept** (or press next again): the ringtone stops and the demo video fades in, framed, with a soft glow of its own colours at the sides.
-4. Press **next** once the video is over: the video stays on its last frame and glides to the left, and two points
-   fade in on the right: **Recognises family and acquaintances** · **Reminds what's important**.
+3. **Click Accept** (or press next again): the ringtone stops, the deck background fades in and the demo video fades in, framed.
+4. Press **next** once the video is over: the video stays on its last frame and shrinks into a frame on the right,
+   and the left side fades up like on every slide: **Every face, with a name.** ·
+   Recognises family and friends · Reminds what's important (same layout as slides 6 and 7).
    The video never moves on by itself: when it ends it just holds its last frame until you press next.
    Pressing next *mid-video* does the same step: the sound stops and the video jumps to its **last frame**
-   (Timur's card + the birthday reminder) before it slides left, so the screen always ends on the same picture.
-5. Press **next** again: everything on slide 5 swipes out to the left and slide 6 slides in from the right.
+   (Timur's card + the birthday reminder) before it moves aside, so the screen always ends on the same picture.
+5. Press **next** again: normal crossfade to slide 6 (no swipe on any slide since #54).
    Going back to slide 5 always resets it to black.
 
 ### Important-people slide controls (slide 6)
-1. The video starts by itself as soon as slide 6 slides in, **with sound** (`M` mutes it with the rest of the deck).
-   It plays once (15 s): Timur mentions Laura, and Anchor brings up her card.
-2. When it ends, it holds its **last frame**, glides to the left by itself, and the panel fades in on the right:
-   **A name comes up. Anchor brings them up.** · Hears who you talk about · Loads her from memory · Shows her photos.
-3. Press **next** to go on to slide 7. Pressing next *mid-video* jumps straight to step 2.
-   Coming back to slide 6 plays the video from the start again.
+1. Slide 6 fades in like every slide: **Talk about someone. See who they are.** · Hears who you talk about ·
+   Loads her from memory · Shows her photos on the left, the video framed on the right.
+2. The video starts by itself, **with sound** (`M` mutes it with the rest of the deck).
+   It plays once (15 s): Timur mentions Laura, and Anchor brings up her card. Then it holds its **last frame**.
+3. Press **next** to go on to slide 7 (works mid-video too). Coming back to slide 6 plays the video from the start again.
 
 Decline stops the ringing and goes back to black, so you can restart the moment if you need to.
 
@@ -126,11 +126,11 @@ Slide 6 continues the story, so the demo only needs a few words.
 > *(video plays: let it breathe; if there's no speech in it, at most:)*
 > "There's her grandson, and Anchor quietly tells her who it is. And now his friend walks in…"
 
-Press **next** right after the video ends: the video slides left and the two points appear. Read them out:
+Press **next** right after the video ends: the video moves into a frame on the right and "Every face, with a name." fades up. Read it out:
 
-> **B:** "Anchor **recognises family and acquaintances**, and it **reminds her what's important**."
+> **B:** "Anchor **recognises family and friends**, and it **reminds her what's important**."
 
-Then press **next**: the slide swipes left into slide 6.
+Then press **next** for slide 6.
 
 ## Slide 6: Important people (B, ~22 s)
 
@@ -138,7 +138,7 @@ Then press **next**: the slide swipes left into slide 6.
 
 Video timeline (15 s): Timur talks about Laura, who isn't on the call; at ~13 s Anchor brings up
 "Do you remember Laura?": Timur's girlfriend, three facts and her photos. **Stay quiet while it plays**: it has its own sound.
-When it ends, the video moves aside and the panel appears by itself. Then speak:
+The title and points are on screen from the start. When it ends, speak:
 
 > **B:** "And it's not only about who's on screen. When a name comes up, like Laura, Anchor **hears it**,
 > **loads her from memory**, the family's own database on the device: who she is and what matters to her,
@@ -146,12 +146,12 @@ When it ends, the video moves aside and the panel appears by itself. Then speak:
 >
 > *(optional, if time:)* "Everything it shows was put there or approved by the family, and it never leaves the device."
 
-Then press **next**: the slide swipes left into slide 7.
+Then press **next** for slide 7.
 
 ## Slide 7: Facts during the call (B, ~16 s)
 
-On screen: "A topic comes up. Anchor remembers." · Listens for what matters · Finds the matching fact · Shows it beside their face,
-next to the facts recording (`facts.mp4`). The video starts by itself after the swipe, plays once with sound and holds its last frame.
+On screen: "The little things, remembered." · Listens for what matters · Finds the matching fact · Shows it beside their face,
+next to the facts recording (`facts.mp4`). The video starts by itself when the slide appears, plays once with sound and holds its last frame.
 Video timeline (14 s): Jafar talks; "Jafar is moving to New York soon" and then "Jafar hurt his leg during football match last Tuesday"
 appear as small cards next to his face. **Stay quiet while it plays.** Then:
 
@@ -161,7 +161,7 @@ appear as small cards next to his face. **Stay quiet while it plays.** Then:
 Wording: facts come from the family or from post-call suggestions a relative approved. Matching is keyword-based on the live transcript
 (contracts: `highlighted_facts`, max 2 per person, shown for 15 s).
 
-Then press **next**: the slide swipes left into slide 8.
+Then press **next** for slide 8.
 
 ## Slide 8: A second brain (A or B, ~18 s)
 

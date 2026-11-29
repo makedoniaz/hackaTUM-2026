@@ -539,11 +539,11 @@
 
     /* ===========================================
        CALL DEMO SLIDE: black → incoming call (ringtone) → Accept → recorded demo video
-       → [next] video slides left (jumps to and holds its last frame) and two take-away points appear
+       → [next] summary: the video jumps to its last frame and glides into a frame on the right while
+       the eyebrow, title and points fade up on the left (same layout as slides 6 and 7)
        States live on the slide: data-state="idle" | "ringing" | "playing" | "ended" | "summary" | "missing"
        =========================================== */
-    #slide-call,
-    #slide-call .slide-inner {
+    #slide-call {
       background: #000;
     }
     /* Pitch black for the incoming call; once the video starts, the deck's standard background
@@ -562,6 +562,7 @@
        slide height; nothing is cropped. */
     .call-video {
       position: absolute;
+      z-index: 2;
       top: 24px;
       left: 301px;
       width: 1318px;    /* 1032px tall × (1920 / 1504) */
@@ -582,54 +583,46 @@
       transform: scale(1);
     }
 
-    /* Summary step: the frozen video shrinks a little and glides to the left (visual box 1028×805,
-       left edge at 96px); the right side gets the two take-aways. */
+    /* Summary step: the frozen video shrinks into the empty frame (.call-slot-screen) of the summary
+       layout. The JS measures that frame and sets --tx/--ty/--s, so the two always line up. */
     #slide-call[data-state="summary"] .call-video {
       opacity: 1;
-      transform: translateX(-350px) scale(0.78);
+      transform: translate(var(--tx, 0px), var(--ty, 0px)) scale(var(--s, 0.7));
       transition: transform 1300ms var(--ease-out-expo);
     }
-    .call-points {
-      position: absolute;
-      top: 0;
-      bottom: 0;
-      left: 1196px;
-      width: 628px;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      gap: 28px;
+    .call-summary {
       pointer-events: none;
     }
-    .call-point {
-      padding: 30px 34px;
-      border-radius: 26px;
-      display: flex;
-      align-items: center;
-      gap: 28px;
+    .call-slot-screen {
+      display: block;
+      height: 700px;
+      aspect-ratio: 1920 / 1504;   /* the demo recording's own shape */
+      border-radius: 18px;
+      background: #0b0e14;
+    }
+    /* The summary's parts fade up one after another, like .reveal on the other slides,
+       but keyed to the summary step instead of slide entry. */
+    .call-reveal {
       opacity: 0;
-      transform: translateX(48px);
+      transform: translateY(24px);
       transition: opacity 300ms ease, transform 300ms ease;
     }
-    .call-point-title {
-      font-size: 38px;
-      font-weight: 600;
-      line-height: 1.18;
-      letter-spacing: -0.02em;
-      color: var(--ink);
-    }
-    #slide-call[data-state="summary"] .call-point {
+    #slide-call[data-state="summary"] .call-reveal {
       opacity: 1;
       transform: none;
-      transition: opacity 900ms var(--ease-out-expo), transform 1100ms var(--ease-out-expo);
+      transition: opacity 680ms var(--ease-out-expo), transform 680ms var(--ease-out-expo);
     }
-    #slide-call[data-state="summary"] .call-point:nth-child(1) { transition-delay: 450ms; }
-    #slide-call[data-state="summary"] .call-point:nth-child(2) { transition-delay: 700ms; }
+    #slide-call[data-state="summary"] .call-reveal.d1 { transition-delay: 250ms; }
+    #slide-call[data-state="summary"] .call-reveal.d2 { transition-delay: 380ms; }
+    #slide-call[data-state="summary"] .call-reveal.d3 { transition-delay: 510ms; }
+    #slide-call[data-state="summary"] .call-reveal.d4 { transition-delay: 640ms; }
+    #slide-call[data-state="summary"] .call-reveal.d5 { transition-delay: 770ms; }
 
     /* Incoming call: a slow, calm entrance. The parts fade in one after another
        (label → photo → name → relation → buttons, ~2 s in total); leaving is quick. */
     .incoming {
       position: absolute;
+      z-index: 3;
       inset: 0;
       display: flex;
       flex-direction: column;
@@ -882,29 +875,6 @@
     #slide-facts .people-video {
       aspect-ratio: 2674 / 1980;
     }
-
-    /* ===========================================
-       SWIPE TRANSITION (slides with data-swipe-next → the next slide, forwards only): instead of the
-       crossfade, the old slide slides out to the left with everything on it and the new one comes in
-       from the right. Classes are set and removed by SlidePresentation (showSlide/finishSwipe).
-       Smoothness: the slides involved are on their own compositor layers ahead of time, nothing on
-       them is blurred live, and videos start only after the swipe.
-       =========================================== */
-    #slide-call,
-    #slide-people,
-    #slide-facts,
-    #slide-brain {
-      will-change: transform;
-    }
-    .slide.swipe-out,
-    .slide.swipe-in {
-      visibility: visible;
-      opacity: 1;
-      transition: transform 900ms cubic-bezier(0.65, 0, 0.35, 1);
-    }
-    .slide.swipe-out { z-index: 2; transform: translate3d(-1920px, 0, 0); }
-    .slide.swipe-in  { z-index: 3; transform: translate3d(0, 0, 0); }
-    .slide.swipe-start { transform: translate3d(1920px, 0, 0); transition: none; }
 
     /* ===========================================
        WHAT ANCHOR DOES: 3 FEATURE ROWS + DEMO STILL
@@ -1536,12 +1506,13 @@
 
       <!-- ===========================================
            CALL DEMO: pitch black → [next key] ringtone + incoming call → [click Accept or next key]
-           the recorded demo video plays full-slide → [next key] the video jumps to its last frame,
-           slides left and two take-aways appear on the right → [next key] next slide.
+           the recorded demo video plays full-slide → [next key] summary: the video jumps to its last
+           frame and glides into the frame on the right, while eyebrow, title and points fade up on the
+           left (same layout as slides 6 and 7) → [next key] next slide (normal crossfade).
            The video is NOT in git (assets/videos/ is gitignored): copy recognition.mp4 there on the
            presentation laptop. Open the deck via file:// (or a server with Range support) so it can seek.
            =========================================== -->
-      <section class="slide" id="slide-call" data-state="idle" data-swipe-next aria-label="Live demo: incoming video call">
+      <section class="slide" id="slide-call" data-state="idle" aria-label="Live demo: incoming video call">
         <div class="ambient" aria-hidden="true"></div>
         <video class="call-video" src="assets/videos/recognition.mp4" preload="auto" playsinline></video>
 
@@ -1562,17 +1533,39 @@
           </div>
         </div>
 
-        <!-- Plain divs/spans on purpose: the inline editor indexes h2/p/.feature-row elements, so these
-             stay out of its index and saved edits on later slides keep their positions. -->
-        <div class="call-points" aria-hidden="true">
-          <div class="call-point glass-card">
-            <span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>
-            <span class="call-point-title">Recognises family and acquaintances</span>
+        <!-- Summary step. Plain divs/spans on purpose: the inline editor indexes h2/p/.eyebrow/.feature-row
+             elements, so these stay out of its index and saved edits on later slides keep their positions. -->
+        <div class="slide-inner call-summary" aria-hidden="true">
+          <div class="topbar people-eyebrow-row call-reveal d1">
+            <span class="eyebrow-static">During the call · Faces</span>
+            <span class="brand-tag">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.6"/><path d="M12 7.6V21M8 11h8M4.5 13.5a7.5 7.5 0 0 0 15 0"/></svg>
+              Anchor
+            </span>
           </div>
-          <div class="call-point glass-card">
-            <span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span>
-            <span class="call-point-title">Reminds what’s important</span>
+
+          <div class="people-split">
+            <div class="people-panel">
+              <span class="people-title call-reveal d2">Every face,<br /><em>with a name.</em></span>
+              <div class="people-point glass-card call-reveal d3">
+                <span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>
+                <div><span class="people-point-title">Recognises family and friends</span><span class="people-point-sub">A name and who they are, right beside their face</span></div>
+              </div>
+              <div class="people-point glass-card call-reveal d4">
+                <span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span>
+                <div><span class="people-point-title">Reminds what’s important</span><span class="people-point-sub">Like a birthday, at the right moment</span></div>
+              </div>
+            </div>
+
+            <figure class="people-shot glass-card call-slot call-reveal d2">
+              <span class="call-slot-screen"></span>
+            </figure>
           </div>
+
+          <footer class="slide-foot call-reveal d5">
+            <span>A real call, recorded with Anchor running</span>
+            <span>Recognition runs on the device</span>
+          </footer>
         </div>
 
         <div class="call-missing">
@@ -1582,18 +1575,18 @@
       </section>
 
       <!-- ===========================================
-           IMPORTANT PEOPLE: panel on the left from the start, the video framed on the right. It starts
-           once the swipe from slide 5 has landed, plays once with sound and holds its last frame.
-           [next key] next slide (swipes). The video is NOT in git (assets/videos/ is gitignored): copy
+           IMPORTANT PEOPLE: panel on the left, the video framed on the right; the parts fade up on entry
+           like every slide. The video plays once with sound and holds its last frame. [next key] next slide.
+           The video is NOT in git (assets/videos/ is gitignored): copy
            important_people.mp4 there on the presentation laptop.
            Plain spans/divs on purpose (no h2/p/.eyebrow): the inline editor indexes those, so these stay
            out of its index and saved edits on later slides keep their positions.
            =========================================== -->
-      <section class="slide" id="slide-people" data-state="idle" data-swipe-next aria-label="Anchor brings up the people who come up in conversation">
+      <section class="slide" id="slide-people" data-state="idle" aria-label="Anchor brings up the people who come up in conversation">
         <div class="ambient" aria-hidden="true"></div>
         <div class="slide-inner">
-          <div class="topbar people-eyebrow-row">
-            <span class="eyebrow-static">During the call · Memory</span>
+          <div class="topbar people-eyebrow-row reveal d1">
+            <span class="eyebrow-static">During the call · People</span>
             <span class="brand-tag">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.6"/><path d="M12 7.6V21M8 11h8M4.5 13.5a7.5 7.5 0 0 0 15 0"/></svg>
               Anchor
@@ -1602,22 +1595,22 @@
 
           <div class="people-split">
             <div class="people-panel">
-              <span class="people-title">A name comes up.<br /><em>Anchor brings them up.</em></span>
-              <div class="people-point glass-card">
+              <span class="people-title reveal d2">Talk about someone.<br /><em>See who they are.</em></span>
+              <div class="people-point glass-card reveal d3">
                 <span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span>
                 <div><span class="people-point-title">Hears who you talk about</span><span class="people-point-sub">“Laura” comes up in the conversation</span></div>
               </div>
-              <div class="people-point glass-card">
+              <div class="people-point glass-card reveal d4">
                 <span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="7" ry="2.5"/><path d="M5 5.5v13c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-13M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/></svg></span>
                 <div><span class="people-point-title">Loads her from memory</span><span class="people-point-sub">Who she is and what matters, saved by family</span></div>
               </div>
-              <div class="people-point glass-card">
+              <div class="people-point glass-card reveal d5">
                 <span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="m21 15-4.5-4.5L8 19"/></svg></span>
                 <div><span class="people-point-title">Shows her photos</span><span class="people-point-sub">A face to go with the name</span></div>
               </div>
             </div>
 
-            <figure class="people-shot glass-card">
+            <figure class="people-shot glass-card reveal d3">
               <video class="people-video" src="assets/videos/important_people.mp4" preload="auto" playsinline
                      aria-label="Recording: Timur mentions Laura and Anchor brings up her card"></video>
               <div class="call-missing">
@@ -1627,7 +1620,7 @@
             </figure>
           </div>
 
-          <footer class="slide-foot">
+          <footer class="slide-foot reveal d5">
             <span>Loaded from the family’s local database · nothing leaves the device</span>
             <span>Only people and facts the family added</span>
           </footer>
@@ -1636,14 +1629,14 @@
 
       <!-- ===========================================
            FACTS SLIDE (after important people): a topic comes up on the call → Anchor shows the
-           matching fact next to the person's face. Same layout and states as the important-people
+           matching fact next to the person's face. Same layout, fade-up and states as the important-people
            slide; facts.mp4 is gitignored, so place it in assets/videos/ on the presentation laptop.
            Plain spans/divs on purpose (no h2/p/.eyebrow), so the inline editor's index is unchanged.
            =========================================== -->
-      <section class="slide" id="slide-facts" data-state="idle" data-swipe-next aria-label="Anchor shows facts about the person when a topic comes up">
+      <section class="slide" id="slide-facts" data-state="idle" aria-label="Anchor shows facts about the person when a topic comes up">
         <div class="ambient" aria-hidden="true"></div>
         <div class="slide-inner">
-          <div class="topbar people-eyebrow-row">
+          <div class="topbar people-eyebrow-row reveal d1">
             <span class="eyebrow-static">During the call · Facts</span>
             <span class="brand-tag">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.6"/><path d="M12 7.6V21M8 11h8M4.5 13.5a7.5 7.5 0 0 0 15 0"/></svg>
@@ -1653,22 +1646,22 @@
 
           <div class="people-split">
             <div class="people-panel">
-              <span class="people-title">A topic comes up.<br /><em>Anchor remembers.</em></span>
-              <div class="people-point glass-card">
+              <span class="people-title reveal d2">The little things,<br /><em>remembered.</em></span>
+              <div class="people-point glass-card reveal d3">
                 <span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span>
                 <div><span class="people-point-title">Listens for what matters</span><span class="people-point-sub">“New York” or “football” comes up on the call</span></div>
               </div>
-              <div class="people-point glass-card">
+              <div class="people-point glass-card reveal d4">
                 <span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9.5 13h6M9.5 17h4"/></svg></span>
                 <div><span class="people-point-title">Finds the matching fact</span><span class="people-point-sub">“Jafar is moving to New York soon”</span></div>
               </div>
-              <div class="people-point glass-card">
+              <div class="people-point glass-card reveal d5">
                 <span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg></span>
                 <div><span class="people-point-title">Shows it beside their face</span><span class="people-point-sub">A quiet card that fades after a few seconds</span></div>
               </div>
             </div>
 
-            <figure class="people-shot glass-card">
+            <figure class="people-shot glass-card reveal d3">
               <video class="people-video" src="assets/videos/facts.mp4" preload="auto" playsinline
                      aria-label="Recording: during a call Anchor shows facts about Jafar next to his face"></video>
               <div class="call-missing">
@@ -1678,7 +1671,7 @@
             </figure>
           </div>
 
-          <footer class="slide-foot">
+          <footer class="slide-foot reveal d5">
             <span>Facts saved by family, or learned after earlier calls</span>
             <span>Speech stays on the device · nothing is recorded</span>
           </footer>
@@ -2392,9 +2385,22 @@
         stopRing();
         setState('idle');
       }
-      // Jump to the video's last frame (wherever it was when next was pressed) and slide it left.
+      // Jump to the video's last frame (wherever it was when next was pressed) and glide it into the
+      // summary's frame. Offsets are summed up to the slide, so the stage's scaling doesn't matter.
+      const slotScreen = slide.querySelector('.call-slot-screen');
+      function placeInSlot() {
+        let x = 0, y = 0;
+        for (let el = slotScreen; el && el !== slide; el = el.offsetParent) { x += el.offsetLeft; y += el.offsetTop; }
+        const scale = slotScreen.offsetHeight / video.offsetHeight;
+        const dx = x + slotScreen.offsetWidth / 2 - (video.offsetLeft + video.offsetWidth / 2);
+        const dy = y + slotScreen.offsetHeight / 2 - (video.offsetTop + video.offsetHeight / 2);
+        video.style.setProperty('--tx', `${dx}px`);
+        video.style.setProperty('--ty', `${dy}px`);
+        video.style.setProperty('--s', scale.toFixed(4));
+      }
       function summarise() {
         freezeOnLastFrame(video);
+        placeInSlot();
         setState('summary');
       }
       function reset() {
@@ -2421,7 +2427,7 @@
 
     /* ===========================================
        FRAMED VIDEO SLIDES (important people, facts): idle → playing → ended (holds its last frame).
-       No inner steps: enter() on arriving (after the swipe has landed), reset() on leaving.
+       No inner steps: enter() on arriving, reset() on leaving.
        =========================================== */
     const makeVideoSlide = (id) => {
       const slide = document.getElementById(id);
@@ -2475,7 +2481,6 @@
       function sync() {
         const next = slides.find((s) => s.classList.contains('active')) || null;
         if (next === current) return;
-        if (next && next.classList.contains('swipe-in')) return;   // start once the swipe has landed (class change re-runs sync)
         const prev = current;
         current = next;
         slides.forEach((s) => { if (s !== next) videoOf(s).pause(); });
@@ -2595,44 +2600,16 @@
         this.showSlide(this.currentSlide + 1);
       }
 
-      // End a running swipe at once (also used when the next navigation comes mid-swipe).
-      finishSwipe() {
-        clearTimeout(this.swipeTimer);
-        this.slides.forEach((s) => {
-          if (!s.classList.contains('swipe-out') && !s.classList.contains('swipe-in')) return;
-          s.style.transition = 'none';         // snap back into place without animating
-          s.classList.remove('swipe-out', 'swipe-in', 'swipe-start');
-          void s.offsetWidth;
-          s.style.transition = '';
-        });
-        const after = this.afterSwipe || [];
-        this.afterSwipe = [];
-        after.forEach((fn) => fn());
-      }
-
       showSlide(index, forcePlay = false) {
-        this.finishSwipe();
         const next = Math.max(0, Math.min(index, this.slides.length - 1));
         const changed = next !== this.currentSlide || forcePlay;
-        const from = this.slides[this.currentSlide];
         const to = this.slides[next];
-        // Forwards from a slide marked data-swipe-next (call demo, important people, facts) swipes instead of crossfading.
-        const swipe = changed && !forcePlay && next === this.currentSlide + 1 && from.hasAttribute('data-swipe-next');
         this.currentSlide = next;
 
-        if (swipe) {
-          from.classList.add('swipe-out');
-          to.classList.add('swipe-in', 'swipe-start');
-        }
         this.slides.forEach((slide, i) => {
           slide.classList.toggle('active', i === this.currentSlide);
           slide.classList.toggle('visible', i === this.currentSlide);
         });
-        if (swipe) {
-          void to.offsetWidth;                 // commit the off-screen start position first
-          to.classList.remove('swipe-start');
-          this.swipeTimer = setTimeout(() => this.finishSwipe(), 950);
-        }
 
         this.counter.textContent = `${this.currentSlide + 1} / ${this.slides.length}`;
         this.progressBar.style.width = `${((this.currentSlide + 1) / this.slides.length) * 100}%`;
@@ -2640,15 +2617,12 @@
         document.body.classList.toggle('call-active', to === callDemo.slide);
 
         if (changed) {
-          // Entering or leaving the call demo always starts it from black, silent. A slide that swipes
-          // out keeps its picture until it's off screen, and a video on the incoming slide starts only
-          // once it has landed (decoding during the move makes the swipe stutter).
-          const later = (fn) => { if (swipe) this.afterSwipe.push(fn); else fn(); };
-          this.afterSwipe = this.afterSwipe || [];
-          later(() => callDemo.reset());
+          // Entering or leaving the call demo always starts it from black, silent; the framed video
+          // slides restart their video on entry.
+          callDemo.reset();
           videoSlides.forEach((v) => {
-            later(() => v.reset());
-            if (to === v.slide) later(() => v.enter());
+            v.reset();
+            if (to === v.slide) v.enter();
           });
           if (this.currentSlide === 0) {
             anchorIntro.play();
