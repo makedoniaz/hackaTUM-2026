@@ -546,29 +546,20 @@
     #slide-call .slide-inner {
       background: #000;
     }
+    /* Pitch black for the incoming call; once the video starts, the deck's standard background
+       (slide colour + the soft radial gradients of .ambient) fades in, like on every other slide. */
+    #slide-call .ambient {
+      background-color: var(--slide-bg);
+      opacity: 0;
+      transition: opacity 1400ms var(--ease-out-expo);
+    }
+    #slide-call[data-state="playing"] .ambient,
+    #slide-call[data-state="ended"] .ambient,
+    #slide-call[data-state="summary"] .ambient {
+      opacity: 1;
+    }
     /* The video (1920×1504, taller than the slide) sits in a rounded frame using almost the full
-       slide height; nothing is cropped. The empty sides get an "ambient light" glow: a tiny canvas
-       that copies the current video frame, stretched over the slide and blurred, plus a vignette. */
-    .call-ambient {
-      position: absolute;
-      left: -6%;
-      top: -6%;
-      width: 112%;
-      height: 112%;
-      max-width: none;
-      max-height: none;
-      filter: blur(36px) saturate(1.35);
-      opacity: 0;
-      transition: opacity 1800ms var(--ease-out-expo);
-    }
-    .call-vignette {
-      position: absolute;
-      inset: 0;
-      background: radial-gradient(ellipse 70% 80% at 50% 50%, transparent 40%, rgba(0, 0, 0, 0.7) 100%);
-      opacity: 0;
-      transition: opacity 1800ms var(--ease-out-expo);
-      pointer-events: none;
-    }
+       slide height; nothing is cropped. */
     .call-video {
       position: absolute;
       top: 24px;
@@ -590,25 +581,13 @@
       opacity: 1;
       transform: scale(1);
     }
-    #slide-call[data-state="playing"] .call-ambient,
-    #slide-call[data-state="ended"] .call-ambient {
-      opacity: 0.85;
-    }
-    #slide-call[data-state="playing"] .call-vignette,
-    #slide-call[data-state="ended"] .call-vignette,
-    #slide-call[data-state="summary"] .call-vignette {
-      opacity: 1;
-    }
 
     /* Summary step: the frozen video shrinks a little and glides to the left (visual box 1028×805,
-       left edge at 96px); the right side gets the two take-aways. The glow dims so the text reads. */
+       left edge at 96px); the right side gets the two take-aways. */
     #slide-call[data-state="summary"] .call-video {
       opacity: 1;
       transform: translateX(-350px) scale(0.78);
       transition: transform 1300ms var(--ease-out-expo);
-    }
-    #slide-call[data-state="summary"] .call-ambient {
-      opacity: 0.45;
     }
     .call-points {
       position: absolute;
@@ -804,55 +783,45 @@
     }
 
     /* ===========================================
-       IMPORTANT PEOPLE SLIDE (after the call demo): important_people.mp4 plays framed, with sound
-       → when it ends it holds its last frame, glides left and the side panel reveals
-       (a name comes up → Anchor brings that person up from the local database).
-       States live on the slide: data-state="idle" | "playing" | "summary" | "missing"
-       Reuses the call demo's ambient glow, vignette and placeholder classes.
+       IMPORTANT PEOPLE SLIDE (after the call demo): standard deck layout. The panel (a name comes up →
+       Anchor brings that person up from the local database) is on the left from the start; the video
+       sits framed on the right, plays once with sound and holds its last frame.
+       States live on the slide: data-state="idle" | "playing" | "ended" | "missing"
        =========================================== */
-    #slide-people {
-      background: #000;
+    .people-eyebrow-row .eyebrow-static {
+      display: inline-flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--ink-2);
     }
-    /* 1920×1432 video at 1032px tall → 1384px wide, centred */
-    #slide-people .call-video {
-      left: 268px;
-      width: 1384px;
-      transition: opacity 700ms var(--ease-out-expo), transform 1200ms var(--ease-out-expo);
+    .people-eyebrow-row .eyebrow-static::before {
+      content: "";
+      width: 24px;
+      height: 1.5px;
+      background: rgba(255, 255, 255, 0.5);
     }
-    #slide-people[data-state="playing"] .call-video {
-      opacity: 1;
-      transform: scale(1);
+    .people-split {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 72px;
+      align-items: center;
     }
-    #slide-people[data-state="playing"] .call-ambient { opacity: 0.85; }
-    #slide-people[data-state="playing"] .call-vignette,
-    #slide-people[data-state="summary"] .call-vignette { opacity: 1; }
-    /* Summary: visual box 996×743, left edge at 80px; the panel takes the right side */
-    #slide-people[data-state="summary"] .call-video {
-      opacity: 1;
-      transform: translateX(-382px) scale(0.72);
-      transition: transform 1300ms var(--ease-out-expo);
-    }
-    #slide-people[data-state="summary"] .call-ambient { opacity: 0.4; }
-
     .people-panel {
-      position: absolute;
-      top: 0;
-      bottom: 0;
-      left: 1140px;
-      width: 700px;
       display: flex;
       flex-direction: column;
-      justify-content: center;
-      gap: 22px;
-      pointer-events: none;
+      gap: 20px;
     }
     .people-title {
       display: block;
-      margin-bottom: 14px;
-      font-size: 54px;
+      margin-bottom: 18px;
+      font-size: 64px;
       font-weight: 500;
-      line-height: 1.1;
-      letter-spacing: -0.03em;
+      line-height: 1.08;
+      letter-spacing: -0.035em;
       color: var(--ink);
     }
     .people-title em {
@@ -864,7 +833,7 @@
       color: transparent;
     }
     .people-point {
-      padding: 26px 32px;
+      padding: 24px 30px;
       border-radius: 26px;
       display: flex;
       align-items: center;
@@ -872,7 +841,7 @@
     }
     .people-point-title {
       display: block;
-      font-size: 32px;
+      font-size: 30px;
       font-weight: 600;
       letter-spacing: -0.015em;
       color: var(--ink);
@@ -883,35 +852,51 @@
       font-size: 22px;
       color: var(--ink-2);
     }
-    .people-panel > * {
-      opacity: 0;
-      transform: translateX(48px);
-      transition: opacity 300ms ease, transform 300ms ease;
+    .people-shot {
+      position: relative;
+      margin: 0;
+      padding: 14px;
+      border-radius: 30px;
     }
-    #slide-people[data-state="summary"] .people-panel > * {
-      opacity: 1;
-      transform: none;
-      transition: opacity 900ms var(--ease-out-expo), transform 1100ms var(--ease-out-expo);
+    .people-video {
+      display: block;
+      height: 700px;
+      width: auto;
+      max-width: none;
+      max-height: none;
+      aspect-ratio: 1920 / 1432;   /* the recording's own shape: nothing cropped */
+      object-fit: cover;
+      border-radius: 18px;
+      background: #0b0e14;
     }
-    #slide-people[data-state="summary"] .people-panel > :nth-child(1) { transition-delay: 400ms; }
-    #slide-people[data-state="summary"] .people-panel > :nth-child(2) { transition-delay: 600ms; }
-    #slide-people[data-state="summary"] .people-panel > :nth-child(3) { transition-delay: 800ms; }
-    #slide-people[data-state="summary"] .people-panel > :nth-child(4) { transition-delay: 1000ms; }
+    .people-shot .call-missing {
+      inset: 14px;
+      border-radius: 18px;
+      background: #0b0e14;
+    }
+    #slide-people[data-state="missing"] .people-video { visibility: hidden; }
 
     /* ===========================================
-       SWIPE TRANSITION (call demo → important people): instead of the crossfade, the old slide
-       slides out to the left with everything on it and the new one comes in from the right.
-       Classes are set and removed by SlidePresentation.swipe().
+       SWIPE TRANSITION (slides with data-swipe-next → the next slide, forwards only): instead of the
+       crossfade, the old slide slides out to the left with everything on it and the new one comes in
+       from the right. Classes are set and removed by SlidePresentation (showSlide/finishSwipe).
+       Smoothness: the slides involved are on their own compositor layers ahead of time, nothing on
+       them is blurred live, and videos start only after the swipe.
        =========================================== */
+    #slide-call,
+    #slide-people,
+    #slide-brain {
+      will-change: transform;
+    }
     .slide.swipe-out,
     .slide.swipe-in {
       visibility: visible;
       opacity: 1;
-      transition: transform 950ms cubic-bezier(0.65, 0, 0.35, 1);
+      transition: transform 900ms cubic-bezier(0.65, 0, 0.35, 1);
     }
-    .slide.swipe-out { z-index: 2; transform: translateX(-1920px); }
-    .slide.swipe-in  { z-index: 3; }
-    .slide.swipe-start { transform: translateX(1920px); transition: none; }
+    .slide.swipe-out { z-index: 2; transform: translate3d(-1920px, 0, 0); }
+    .slide.swipe-in  { z-index: 3; transform: translate3d(0, 0, 0); }
+    .slide.swipe-start { transform: translate3d(1920px, 0, 0); transition: none; }
 
     /* ===========================================
        WHAT ANCHOR DOES: 3 FEATURE ROWS + DEMO STILL
@@ -1548,9 +1533,8 @@
            The video is NOT in git (assets/videos/ is gitignored): copy recognition.mp4 there on the
            presentation laptop. Open the deck via file:// (or a server with Range support) so it can seek.
            =========================================== -->
-      <section class="slide" id="slide-call" data-state="idle" aria-label="Live demo: incoming video call">
-        <canvas class="call-ambient" width="32" height="18" aria-hidden="true"></canvas>
-        <div class="call-vignette" aria-hidden="true"></div>
+      <section class="slide" id="slide-call" data-state="idle" data-swipe-next aria-label="Live demo: incoming video call">
+        <div class="ambient" aria-hidden="true"></div>
         <video class="call-video" src="assets/videos/recognition.mp4" preload="auto" playsinline></video>
 
         <div class="incoming" role="dialog" aria-label="Incoming video call from Jafar">
@@ -1590,37 +1574,55 @@
       </section>
 
       <!-- ===========================================
-           IMPORTANT PEOPLE: the video plays as soon as the slide is entered (with sound, once) →
-           when it ends it holds its last frame, glides left and the panel reveals by itself →
-           [next key] next slide. [next key] mid-video jumps straight to that end state.
-           The video is NOT in git (assets/videos/ is gitignored): copy important_people.mp4 there on
-           the presentation laptop.
+           IMPORTANT PEOPLE: panel on the left from the start, the video framed on the right. It starts
+           once the swipe from slide 5 has landed, plays once with sound and holds its last frame.
+           [next key] next slide (swipes). The video is NOT in git (assets/videos/ is gitignored): copy
+           important_people.mp4 there on the presentation laptop.
+           Plain spans/divs on purpose (no h2/p/.eyebrow): the inline editor indexes those, so these stay
+           out of its index and saved edits on later slides keep their positions.
            =========================================== -->
-      <section class="slide" id="slide-people" data-state="idle" aria-label="Anchor brings up the people who come up in conversation">
-        <canvas class="call-ambient" width="32" height="18" aria-hidden="true"></canvas>
-        <div class="call-vignette" aria-hidden="true"></div>
-        <video class="call-video" src="assets/videos/important_people.mp4" preload="auto" playsinline></video>
+      <section class="slide" id="slide-people" data-state="idle" data-swipe-next aria-label="Anchor brings up the people who come up in conversation">
+        <div class="ambient" aria-hidden="true"></div>
+        <div class="slide-inner">
+          <div class="topbar people-eyebrow-row">
+            <span class="eyebrow-static">During the call · Memory</span>
+            <span class="brand-tag">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.6"/><path d="M12 7.6V21M8 11h8M4.5 13.5a7.5 7.5 0 0 0 15 0"/></svg>
+              Anchor
+            </span>
+          </div>
 
-        <!-- Plain divs/spans on purpose (see .call-points): kept out of the inline editor's index. -->
-        <div class="people-panel" aria-hidden="true">
-          <span class="people-title">A name comes up.<br /><em>Anchor brings them up.</em></span>
-          <div class="people-point glass-card">
-            <span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span>
-            <div><span class="people-point-title">Hears who you talk about</span><span class="people-point-sub">“Laura” comes up in the conversation</span></div>
-          </div>
-          <div class="people-point glass-card">
-            <span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="7" ry="2.5"/><path d="M5 5.5v13c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-13M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/></svg></span>
-            <div><span class="people-point-title">Loads her from memory</span><span class="people-point-sub">Who she is and what matters, saved by family</span></div>
-          </div>
-          <div class="people-point glass-card">
-            <span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="m21 15-4.5-4.5L8 19"/></svg></span>
-            <div><span class="people-point-title">Shows her photos</span><span class="people-point-sub">A face to go with the name</span></div>
-          </div>
-        </div>
+          <div class="people-split">
+            <div class="people-panel">
+              <span class="people-title">A name comes up.<br /><em>Anchor brings them up.</em></span>
+              <div class="people-point glass-card">
+                <span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span>
+                <div><span class="people-point-title">Hears who you talk about</span><span class="people-point-sub">“Laura” comes up in the conversation</span></div>
+              </div>
+              <div class="people-point glass-card">
+                <span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="7" ry="2.5"/><path d="M5 5.5v13c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-13M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/></svg></span>
+                <div><span class="people-point-title">Loads her from memory</span><span class="people-point-sub">Who she is and what matters, saved by family</span></div>
+              </div>
+              <div class="people-point glass-card">
+                <span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="m21 15-4.5-4.5L8 19"/></svg></span>
+                <div><span class="people-point-title">Shows her photos</span><span class="people-point-sub">A face to go with the name</span></div>
+              </div>
+            </div>
 
-        <div class="call-missing">
-          Video not found.
-          <code>showcase/assets/videos/important_people.mp4</code>
+            <figure class="people-shot glass-card">
+              <video class="people-video" src="assets/videos/important_people.mp4" preload="auto" playsinline
+                     aria-label="Recording: Timur mentions Laura and Anchor brings up her card"></video>
+              <div class="call-missing">
+                Video not found.
+                <code>showcase/assets/videos/important_people.mp4</code>
+              </div>
+            </figure>
+          </div>
+
+          <footer class="slide-foot">
+            <span>Loaded from the family’s local database · nothing leaves the device</span>
+            <span>Only people and facts the family added</span>
+          </footer>
         </div>
       </section>
 
@@ -2234,26 +2236,6 @@
       return { play, stop, toggleSound, ensureAudio, ready, get soundOn() { return soundEnabled; } };
     })();
 
-    /* ===========================================
-       AMBIENT LIGHT FOR A FRAMED VIDEO (call demo + important people slides)
-       Copies the current frame into a 32×18 canvas ~15 times a second while it plays; CSS stretches
-       and blurs it behind the framed video so the sides glow with the video's own colours.
-       =========================================== */
-    function attachAmbient(video, canvas) {
-      const ctx = canvas.getContext('2d');
-      let raf = 0;
-      let lastDraw = 0;
-      const draw = () => { try { ctx.drawImage(video, 0, 0, canvas.width, canvas.height); } catch {} };
-      const loop = (now) => {
-        if (now - lastDraw > 66) { draw(); lastDraw = now; }
-        raf = requestAnimationFrame(loop);
-      };
-      video.addEventListener('playing', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(loop); });
-      ['pause', 'ended', 'seeked'].forEach((evt) => video.addEventListener(evt, () => {
-        if (video.paused) { cancelAnimationFrame(raf); draw(); }
-      }));
-    }
-
     // Pause a video and show its very last frame (a hair before the end, so the browser keeps a
     // picture instead of firing `ended`). Does nothing more if it already ended.
     function freezeOnLastFrame(video) {
@@ -2370,8 +2352,6 @@
         return false;
       }
 
-      attachAmbient(video, slide.querySelector('.call-ambient'));
-
       video.addEventListener('ended', () => { if (state() === 'playing') setState('ended'); });
       video.addEventListener('error', () => { if (state() === 'playing') setState('missing'); });
       slide.querySelector('[data-call="accept"]').addEventListener('click', accept);
@@ -2381,12 +2361,12 @@
     })();
 
     /* ===========================================
-       IMPORTANT PEOPLE SLIDE: idle → playing → summary (by itself when the video ends)
-       enter() on arriving, reset() on leaving. next() returns true while it consumes the key.
+       IMPORTANT PEOPLE SLIDE: idle → playing → ended (holds its last frame). No inner steps:
+       enter() on arriving (after the swipe has landed), reset() on leaving.
        =========================================== */
     const peopleDemo = (() => {
       const slide = document.getElementById('slide-people');
-      const video = slide.querySelector('.call-video');
+      const video = slide.querySelector('.people-video');
       const setState = (s) => { slide.dataset.state = s; };
       const state = () => slide.dataset.state;
       const videoMissing = () => !!video.error || video.networkState === HTMLMediaElement.NETWORK_NO_SOURCE;
@@ -2399,26 +2379,17 @@
         const p = video.play();
         if (p && p.catch) p.catch(() => { if (videoMissing()) setState('missing'); });
       }
-      function summarise() {
-        freezeOnLastFrame(video);
-        setState('summary');
-      }
       function reset() {
         if (state() === 'idle') return;   // called on every slide change: skip the needless seek
         video.pause();
         try { video.currentTime = 0; } catch {}
         setState('idle');
       }
-      function next() {
-        if (state() === 'playing') { summarise(); return true; }
-        return false;
-      }
 
-      attachAmbient(video, slide.querySelector('.call-ambient'));
-      video.addEventListener('ended', () => { if (state() === 'playing') setState('summary'); });
+      video.addEventListener('ended', () => { if (state() === 'playing') setState('ended'); });
       video.addEventListener('error', () => { if (state() === 'playing') setState('missing'); });
 
-      return { enter, next, reset, slide };
+      return { enter, reset, slide };
     })();
 
     /* ===========================================
@@ -2444,6 +2415,7 @@
       function sync() {
         const next = slides.find((s) => s.classList.contains('active')) || null;
         if (next === current) return;
+        if (next && next.classList.contains('swipe-in')) return;   // start once the swipe has landed (class change re-runs sync)
         const prev = current;
         current = next;
         slides.forEach((s) => { if (s !== next) videoOf(s).pause(); });
@@ -2560,7 +2532,6 @@
       next() {
         const slide = this.slides[this.currentSlide];
         if (slide === callDemo.slide && callDemo.next()) return;
-        if (slide === peopleDemo.slide && peopleDemo.next()) return;
         this.showSlide(this.currentSlide + 1);
       }
 
@@ -2574,10 +2545,9 @@
           void s.offsetWidth;
           s.style.transition = '';
         });
-        if (this.pendingCallReset) {
-          this.pendingCallReset = false;
-          callDemo.reset();
-        }
+        const after = this.afterSwipe || [];
+        this.afterSwipe = [];
+        after.forEach((fn) => fn());
       }
 
       showSlide(index, forcePlay = false) {
@@ -2586,8 +2556,8 @@
         const changed = next !== this.currentSlide || forcePlay;
         const from = this.slides[this.currentSlide];
         const to = this.slides[next];
-        // Call demo → important people (forwards only) swipes instead of crossfading.
-        const swipe = changed && !forcePlay && from === callDemo.slide && to === peopleDemo.slide;
+        // Forwards from a slide marked data-swipe-next (call demo, important people) swipes instead of crossfading.
+        const swipe = changed && !forcePlay && next === this.currentSlide + 1 && from.hasAttribute('data-swipe-next');
         this.currentSlide = next;
 
         if (swipe) {
@@ -2601,20 +2571,23 @@
         if (swipe) {
           void to.offsetWidth;                 // commit the off-screen start position first
           to.classList.remove('swipe-start');
-          this.swipeTimer = setTimeout(() => this.finishSwipe(), 1000);
+          this.swipeTimer = setTimeout(() => this.finishSwipe(), 950);
         }
 
         this.counter.textContent = `${this.currentSlide + 1} / ${this.slides.length}`;
         this.progressBar.style.width = `${((this.currentSlide + 1) / this.slides.length) * 100}%`;
         this.replayBtn.hidden = this.currentSlide !== 0;
-        document.body.classList.toggle('call-active', to === callDemo.slide || to === peopleDemo.slide);
+        document.body.classList.toggle('call-active', to === callDemo.slide);
 
         if (changed) {
-          // Entering or leaving the call demo always starts it from black, silent. While it swipes
-          // out it keeps its picture; finishSwipe() resets it once it's off screen.
-          if (swipe) this.pendingCallReset = true; else callDemo.reset();
-          peopleDemo.reset();
-          if (to === peopleDemo.slide) peopleDemo.enter();
+          // Entering or leaving the call demo always starts it from black, silent. A slide that swipes
+          // out keeps its picture until it's off screen, and a video on the incoming slide starts only
+          // once it has landed (decoding during the move makes the swipe stutter).
+          const later = (fn) => { if (swipe) this.afterSwipe.push(fn); else fn(); };
+          this.afterSwipe = this.afterSwipe || [];
+          later(() => callDemo.reset());
+          later(() => peopleDemo.reset());
+          if (to === peopleDemo.slide) later(() => peopleDemo.enter());
           if (this.currentSlide === 0) {
             anchorIntro.play();
           } else {
