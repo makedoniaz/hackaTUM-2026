@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Memory graph · Anchor</title>
+  <meta name="description" content="Play with Anchor's memory graph: the people around a person living with dementia and what matters to them, as a living constellation. Fictional example family." />
+  <meta name="theme-color" content="#07080c" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='5' r='2.6'/%3E%3Cpath d='M12 7.6V21M8 11h8M4.5 13.5a7.5 7.5 0 0 0 15 0'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="graph/graph.css" />
+  <link rel="preload" href="assets/fonts/plus-jakarta-sans-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <!-- No third-party requests on purpose: the font is self-hosted, no analytics, no CDN. -->
+</head>
+<body>
+  <div class="aurora" aria-hidden="true"><span></span><span></span></div>
+
+  <header class="nav">
+    <a class="brand" href="./" style="color:inherit;text-decoration:none"><svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.6"/><path d="M12 7.6V21M8 11h8M4.5 13.5a7.5 7.5 0 0 0 15 0"/></svg><span>Anchor</span></a>
+    <a class="btn" href="./">Back to home</a>
+  </header>
+
+  <main class="graph-page graph-app">
+    <div class="graph-intro">
+      <div>
+        <h1>The memory graph.</h1>
+        <p class="lede">Everyone the family adds, and what matters to them. Click a person, drag the nodes around, or search a word.</p>
+      </div>
+      <div class="graph-try" aria-label="Example searches">
+        Try:
+        <button type="button" data-try="lake garda">Lake Garda</button>
+        <button type="button" data-try="sunday">Sunday</button>
+        <button type="button" data-try="plum cake">Plum cake</button>
+      </div>
+    </div>
+
+    <div id="graph-view"></div>
+
+    <p class="graph-note">An example family; every name and fact here is made up. In Anchor this graph is built
+      from the family's own entries and the calls, and stays on the device.</p>
+  </main>
+
+  <footer class="footer">
+    <span>Anchor · Not a medical device · Fictional example data</span>
+  </footer>
+
+  <script src="graph/helpers.js"></script>
+  <script src="graph/graph.js"></script>
+  <script src="graph/mock-data.js"></script>
+  <script>
+    "use strict";
+    const graphApi = renderGraph(document.getElementById("graph-view"), window.MOCK_PROFILES, window.MOCK_GRAPH);
+    document.querySelectorAll("[data-try]").forEach((b) =>
+      b.addEventListener("click", () => graphApi.search(b.dataset.try)));
+  </script>
+</body>
+</html>

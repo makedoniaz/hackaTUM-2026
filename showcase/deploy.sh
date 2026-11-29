@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Deploy the showcase to Cloudflare Pages (https://<project>.pages.dev).
-# Publishes only the git-tracked files index.html uses (allowlist below), so untracked photos, tools/,
+# Publishes only the git-tracked files index.html and graph.html use (allowlist below), so untracked photos, tools/,
 # animation.html and the uncredited per-person call photos never go online.
 # One-time: `wrangler login`. Usage: bash showcase/deploy.sh [project-name]   (default: cme-showcase)
 set -euo pipefail
@@ -13,7 +13,7 @@ wrangler whoami 2>&1 | grep -q "You are logged in" || { echo "Not logged in to C
 
 OUT="$(mktemp -d)"
 trap 'rm -rf "$OUT"' EXIT
-git ls-files -- index.html app.js content.js styles.css \
+git ls-files -- index.html app.js content.js styles.css graph.html graph/ \
     assets/call-demo.jpg assets/imc-office.jpg assets/logos/ assets/members/ assets/fonts/ | while read -r f; do
   mkdir -p "$OUT/$(dirname "$f")"
   cp "$f" "$OUT/$f"

@@ -75,6 +75,20 @@ node showcase/tools/shoot-widget.mjs showcase/assets/widgets maria thomas elena 
 ```
 Add `:full` to a name (e.g. `lukas:full`) to include the fact cards.
 
+## Memory graph page (`graph.html`)
+An interactive copy of the caregiver dashboard's memory graph (`dashboard/graph.js`), linked from the nav
+("Try the memory graph"). It runs fully static on a fictional family in `graph/mock-data.js` (same shape as
+the backend's `GET /api/profiles` and `GET /api/graph`; same people as `tools/scenarios.js`, no photos, so
+nodes show initials). Visitors can drag nodes, zoom, click a person or memory for details, and filter; the
+"Try:" buttons run example searches that light up the shared-keyword bridges (Lake Garda, Sunday, Plum cake).
+- `graph/graph.js`: the dashboard engine with the backend calls and dashboard-only links removed. Physics,
+  layout and drawing are unchanged, so improvements there can be ported in either direction.
+- `graph/helpers.js`: the few helpers it needs from `dashboard/app.js`.
+- `graph/graph.css`: the dashboard's graph styles, scoped under `.graph-app`, with larger inspector text.
+
+To change the example, edit `graph/mock-data.js`: a person's parent in the tree comes from the relationship text
+("Elena's son" hangs off Elena, "Your ..." off the centre), and facts that share a keyword get a bridge.
+
 ## Run locally
 ```
 cd showcase
@@ -88,7 +102,7 @@ One-time `wrangler login`, then from the repo root:
 ```
 bash showcase/deploy.sh            # optional arg: project name (default cme-showcase)
 ```
-The script uploads only the git-tracked files `index.html` uses (allowlist in `deploy.sh`), so untracked
+The script uploads only the git-tracked files `index.html` and `graph.html` use (allowlist in `deploy.sh`), so untracked
 photos, `tools/`, `animation.html` and the per-person call photos (which need an on-page credit first) stay offline.
 Add a file to the allowlist when the page starts using it, and commit new photos before deploying.
 Unknown URLs fall back to the main page.
