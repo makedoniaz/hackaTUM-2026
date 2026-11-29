@@ -4,12 +4,14 @@ Deck: `showcase/pitch.html`. **Open it from disk** (double-click → `file:///�
 Arrows or clicker to move, `R` replays the wheel, `M` toggles sound (ringtone and video sound too).
 Facts and sources: `pitch/research.md`. Track: IMC **IM-CHANGE**, *"Use technology to create positive social impact"*.
 
-**Speakers:** **A** = personal story and scale (slides 2–3). **B** = opener, IMC, demo, what Anchor does (slides 1, 4–6). Second brain, principles, distribution and close (slides 7–10): either, or split.
+**Speakers:** **A** = personal story and scale (slides 2–3). **B** = opener, IMC, demo, important people (slides 1, 4–6). Second brain, principles, distribution and close (slides 7–10): either, or split.
 Assign names before the first rehearsal.
 
 **Demo video:** `showcase/assets/videos/recognition.mp4` is *not* in git (31 MB, shows our faces).
-Copy it onto the presentation laptop by hand. Slide 5 plays it, and slide 6 uses a still from it.
-If it's missing, slide 5 says so and slide 6 falls back to the Maria screenshot.
+Copy it onto the presentation laptop by hand. Slide 5 plays it. If it's missing, slide 5 says so.
+
+**Important-people video:** `showcase/assets/videos/important_people.mp4` (35 MB, 15 s, with sound) is *not* in git either.
+Slide 6 plays it once, with sound. If it's missing, slide 6 shows "Video not found" and the deck carries on.
 
 **Memory Graph video:** `showcase/assets/videos/tree.mp4` (34 MB, screen recording of the dashboard's Memory Graph) is also *not* in git.
 Slides 7 and 8 both play it, muted and looping; it carries on from slide 7 to slide 8 without restarting.
@@ -24,7 +26,7 @@ If it's missing, both slides show a calm "Memory Graph" placeholder in the same 
 | 0:50 – 1:05 | 3 · Not one family. Millions. | A | World + Germany figures |
 | 1:05 – 1:27 | 4 · IMC: Turning giving into daily dignity | B | IMC already supports Alzheimer's causes → **"…so, for IMC's challenge, we built this."** |
 | 1:27 – 1:52 | 5 · *(pitch black)* incoming call → demo video | B | Next → ringtone + call from Jafar → click **Accept** → 13 s video → next → video slides left, two take-aways |
-| 1:52 – 2:14 | 6 · What Anchor does | B | Recognise · recall · remind, plus why it's safe |
+| 1:52 – 2:14 | 6 · *(swipe)* important-people video → "A name comes up." | B | 15 s video with sound (stay quiet) → it moves aside by itself → people loaded from memory, with photos and facts |
 | 2:14 – 2:32 | 7 · A second brain, grown by family. | A or B | Caregiver side: Memory Graph, add people, learns from calls (tree video) |
 | 2:32 – 2:50 | 8 · Private by design. Glasses next. | A or B | Local only, no face photos, never guesses; next: smart glasses (same video carries on) |
 | 2:50 – 3:05 | 9 · Free for every family. Built for charities. | A or B | Distribution |
@@ -38,8 +40,18 @@ If it's missing, both slides show a calm "Memory Graph" placeholder in the same 
 4. Press **next** once the video is over: the video stays on its last frame and glides to the left, and two points
    fade in on the right: **Recognises family and acquaintances** · **Reminds what's important**.
    The video never moves on by itself: when it ends it just holds its last frame until you press next.
-   Pressing next *mid-video* does the same step: the video pauses on the current frame (sound stops) and slides left.
-5. Press **next** again to go on to "What Anchor does". Going back to slide 5 always resets it to black.
+   Pressing next *mid-video* does the same step: the sound stops and the video jumps to its **last frame**
+   (Timur's card + the birthday reminder) before it slides left, so the screen always ends on the same picture.
+5. Press **next** again: everything on slide 5 swipes out to the left and slide 6 slides in from the right.
+   Going back to slide 5 always resets it to black.
+
+### Important-people slide controls (slide 6)
+1. The video starts by itself as soon as slide 6 slides in, **with sound** (`M` mutes it with the rest of the deck).
+   It plays once (15 s): Timur mentions Laura, and Anchor brings up her card.
+2. When it ends, it holds its **last frame**, glides to the left by itself, and the panel fades in on the right:
+   **A name comes up. Anchor brings them up.** · Hears who you talk about · Loads her from memory · Shows her photos.
+3. Press **next** to go on to slide 7. Pressing next *mid-video* jumps straight to step 2.
+   Coming back to slide 6 plays the video from the start again.
 
 Decline stops the ringing and goes back to black, so you can restart the moment if you need to.
 
@@ -101,7 +113,7 @@ annual report on fondseninnederland.nl (`research.md` §2).
 Video timeline (13 s): the Jafar card appears at ~3 s; Timur walks in at ~9 s and gets his own card plus a
 *birthday* reminder at the top.
 **The video has its own audio track.** Watch it once with sound: if it contains speech, stay quiet while it plays.
-Slide 6 does the explaining, so the demo only needs a few words.
+Slide 6 continues the story, so the demo only needs a few words.
 
 > *(black screen, press next: ringtone, call fades in)*
 >
@@ -114,19 +126,23 @@ Press **next** right after the video ends: the video slides left and the two poi
 
 > **B:** "Anchor **recognises family and acquaintances**, and it **reminds her what's important**."
 
-Then press **next** for slide 6.
+Then press **next**: the slide swipes left into slide 6.
 
-## Slide 6: What Anchor does (B, ~22 s)
+## Slide 6: Important people (B, ~22 s)
 
-On screen: "Quiet help, right on the call." · Recognises family · Brings up what matters · Reminds what's important, plus the birthday moment from the video.
+*(Replaces the old "What Anchor does" slide, which is hidden in the deck source since #50.)*
 
-> **B:** "That's Anchor. It **recognises** the people the family has enrolled, and only them.
-> It **brings up what matters**: facts and memories, the moment they come up in conversation.
-> And it **reminds** her what's important, like Timur's birthday, so she's the first to congratulate him."
+Video timeline (15 s): Timur talks about Laura, who isn't on the call; at ~13 s Anchor brings up
+"Do you remember Laura?": Timur's girlfriend, three facts and her photos. **Stay quiet while it plays**: it has its own sound.
+When it ends, the video moves aside and the panel appears by itself. Then speak:
+
+> **B:** "And it's not only about who's on screen. When a name comes up, like Laura, Anchor **hears it**,
+> **loads her from memory**, the family's own database on the device: who she is and what matters to her,
+> and **shows her photos**, so there's a face to go with the name. Now grandma can join in: *How is Laura getting on with her biology?*"
 >
-> "If it isn't sure who someone is, it shows nothing; a wrong name is worse than no name. After the call,
-> a local AI suggests new memories, and a relative approves them first. And it all runs on the device:
-> no cloud, the video and audio never leave it."
+> *(optional, if time:)* "Everything it shows was put there or approved by the family, and it never leaves the device."
+
+Then press **next** for slide 7.
 
 ## Slide 7: A second brain (A or B, ~18 s)
 
@@ -190,10 +206,10 @@ Honest about "offline": all AI runs locally, but the Meet call itself of course 
 
 ## What we are still missing
 **Deck**
-1. ~~No demo slide~~ Done (#46/#47): slide 5 plays the recorded demo behind a mock incoming call, and slide 6 explains it. Still to do: **copy `recognition.mp4` onto the presentation laptop** and play the slide once there **with sound** (ringtone volume, video audio, projector speakers).
+1. ~~No demo slide~~ Done (#46/#47): slide 5 plays the recorded demo behind a mock incoming call, and slide 6 plays the important-people video (#50). Still to do: **copy `recognition.mp4` and `important_people.mp4` onto the presentation laptop** and play the slide once there **with sound** (ringtone volume, video audio, projector speakers).
 2. ~~No caregiver side~~ Done (#49): slide 7 shows the Memory Graph recording. **Copy `tree.mp4` onto the presentation laptop** too.
 3. ~~Privacy is mostly spoken~~ Done (#49): slide 8 shows local-only, no face photos and never-guess. Still expect a privacy question.
-4. **Timing:** with slides 7 and 8 the run of show is about 3:20. Trim to 3:00: e.g. drop slide 6's second paragraph
+4. **Timing:** with slides 7 and 8 the run of show is about 3:20. Trim to 3:00: e.g. keep slide 6 to the main line (skip the optional sentence)
    (approval and local-only are now on slides 7 and 8) and shorten the story on slide 2.
 5. **Demo fallback:** the deck no longer needs a live Meet call, which already removes the biggest risk. If the video file is missing, slide 5 says so; keep a copy on a USB stick.
 6. **QR code:** check with two phones that `QR.jpeg` opens https://cme-showcase.pages.dev.
