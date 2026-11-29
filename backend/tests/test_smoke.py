@@ -4,6 +4,20 @@ def test_health(client):
     assert r.json() == {"status": "ok"}
 
 
+def test_config_debug_flag(client):
+    r = client.get("/api/config")
+    assert r.status_code == 200
+    assert r.json() == {"debug": False}
+
+    from fastapi.testclient import TestClient
+    from app.main import create_app
+
+    with TestClient(create_app(db_path=":memory:", debug=True)) as dbg_client:
+        r2 = dbg_client.get("/api/config")
+        assert r2.status_code == 200
+        assert r2.json() == {"debug": True}
+
+
 def test_tables_created(client):
     rows = client.app.state.db.execute(
         "SELECT name FROM sqlite_master WHERE type='table'").fetchall()

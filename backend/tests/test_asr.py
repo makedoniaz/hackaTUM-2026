@@ -368,6 +368,22 @@ def test_ws_mention_other_person_shows_photos(env):
     assert m["photo_urls"] == ["http://localhost:8000/api/photos/lp1"]
 
 
+def test_ws_mention_matches_unique_first_name_but_not_ambiguous(env):
+    c, _, tr = env
+    db = c.app.state.db
+    with db:
+        db.execute("INSERT INTO profiles (id, name, relationship, is_self) VALUES ('clara', 'Clara Lindqvist', 'Cardiologist', 0)")
+        db.execute("INSERT INTO profiles (id, name, relationship, is_self) VALUES ('a1', 'Anna Weber', 'Friend', 0)")
+        db.execute("INSERT INTO profiles (id, name, relationship, is_self) VALUES ('a2', 'Anna Klein', 'Cousin', 0)")
+    tr.text = "Did Clara call about Anna?"
+    with c.websocket_connect("/ws/session") as ws:
+        enter(ws)
+        ws.send_json(audio_msg())
+        upd = next_update(ws)
+    names = [m["name"] for m in upd["mentioned_people"]]
+    assert names == ["Clara Lindqvist"]
+
+
 # ------------------------------------------------------------------ /ws/asr-test
 
 def db_counts(conn):

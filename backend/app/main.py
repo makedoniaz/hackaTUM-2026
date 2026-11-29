@@ -1,3 +1,4 @@
+import os
 import threading
 from contextlib import asynccontextmanager
 from datetime import date
@@ -14,6 +15,10 @@ from .embedder import Embedder, InsightFaceEmbedder
 DASHBOARD_DIR = db.REPO_ROOT / "dashboard"
 
 
+def _env_debug() -> bool:
+    return os.environ.get("CME_DEBUG", "").strip().lower() in ("1", "true", "yes")
+
+
 def _preload(transcriber) -> None:
     try:
         transcriber.load()
@@ -25,7 +30,7 @@ def create_app(db_path: Path | str | None = None, embedder: Embedder | None = No
                transcriber: asr.Transcriber | None = None,
                extractor: extraction.OllamaExtractor | None = None,
                photos_dir: Path | str | None = None, preload_asr: bool = False,
-               today_fn=None) -> FastAPI:
+               today_fn=None, debug: bool | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.db = db.init_db(db_path or db.default_db_path())
@@ -48,11 +53,16 @@ def create_app(db_path: Path | str | None = None, embedder: Embedder | None = No
     app.state.extractor = extractor or extraction.OllamaExtractor()
     app.state.tasks = set()  # live background extraction tasks
     app.state.today_fn = today_fn or date.today
+    app.state.debug = _env_debug() if debug is None else bool(debug)
     app.include_router(api.router)
 
     @app.get("/health")
     def health():
         return {"status": "ok"}
+
+    @app.get("/api/config")
+    def config():
+        return {"debug": app.state.debug}
 
     @app.websocket("/ws/session")
     async def ws_session(ws: WebSocket):

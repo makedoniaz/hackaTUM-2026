@@ -30,6 +30,38 @@ def _error(message: str) -> dict:
     return {"type": "error", "code": "invalid_payload", "message": message}
 
 
+_HONORIFICS = {"dr", "mr", "mrs", "ms", "prof"}
+
+
+def _first_name(full_name: str) -> str | None:
+    parts = [p for p in full_name.strip().split() if p]
+    if not parts:
+        return None
+    idx = 1 if parts[0].rstrip(".").lower() in _HONORIFICS and len(parts) >= 2 else 0
+    candidate = parts[idx]
+    return candidate if len(asr.normalize_text(candidate)) >= 3 else None
+
+
+def _mention_keywords(profiles: list[tuple[str, str]]) -> dict[str, list[str]]:
+    """Full name always matches; also allow first name when unique across enrolled profiles."""
+    counts: dict[str, int] = {}
+    firsts: dict[str, str | None] = {}
+    for pid, name in profiles:
+        first = _first_name(name)
+        firsts[pid] = first
+        if first:
+            key = asr.normalize_text(first)
+            counts[key] = counts.get(key, 0) + 1
+    out: dict[str, list[str]] = {}
+    for pid, name in profiles:
+        kws = [name]
+        first = firsts[pid]
+        if first and first.lower() != name.strip().lower() and counts.get(asr.normalize_text(first), 0) == 1:
+            kws.append(first)
+        out[pid] = kws
+    return out
+
+
 def validate(msg) -> str | None:
     """Return an error message, or None if the message matches ws_messages.schema.json."""
     if not isinstance(msg, dict) or "type" not in msg:
@@ -224,11 +256,12 @@ class Session:
                 continue
             facts = self._active_facts()
             active_set = set(self.tracker.active)
-            other_people = [
+            all_non_self = [
                 (r["id"], r["name"])
                 for r in self.app.state.db.execute("SELECT id, name FROM profiles WHERE is_self = 0")
-                if r["id"] not in active_set
             ]
+            other_people = [(pid, name) for pid, name in all_non_self if pid not in active_set]
+            mention_kws = _mention_keywords(all_non_self)
             hotwords = " ".join(filter(None, [asr.hotwords_for(facts)] + [n for _, n in other_people])) or None
             try:   # same LiveTranscript + keyword path as /ws/asr-test
                 res = await asyncio.to_thread(self.window.step, self.app.state.transcriber, hotwords)
@@ -245,8 +278,8 @@ class Session:
                 for pid, (fact_id, display, _, photo_id), hit in asr.match_facts(res.text, facts):
                     self.highlights.trigger(pid, fact_id, display, hit, photo_id, now_ms)
                 norm = asr.normalize_text(res.text)
-                for pid, name in other_people:
-                    if asr.find_keyword(norm, [name]):
+                for pid, _ in other_people:
+                    if asr.find_keyword(norm, mention_kws.get(pid, [])):
                         self.mentions.trigger(pid, now_ms)
             await self.send(self.build_update())
 

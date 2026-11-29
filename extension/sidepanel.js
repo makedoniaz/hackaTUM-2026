@@ -13,6 +13,7 @@ const errorMsgEl = document.getElementById("error-msg");
 const reconnectBtn = document.getElementById("reconnect-btn");
 const newSessionBtn = document.getElementById("new-session-btn");
 const previewBtn = document.getElementById("preview-btn");
+const randomFactBtn = document.getElementById("random-fact-btn");
 const reminderBtn = document.getElementById("reminder-btn");
 const notificationBtn = document.getElementById("notification-btn");
 const asrDebugBtn = document.getElementById("asr-debug-btn");
@@ -38,6 +39,8 @@ let lastStreamId = null;
 let sessionLive = false; // true from a successful start until the session ends; end_session goes out at most once
 let sessionUrl = null; // origin + path of the call tab when capture started (to detect leaving the meeting)
 let reminderPreview = null; // { person, untilMs }
+let factPreview = null; // { seq, profilesById, chosenByProfileId, untilMs }
+let factPreviewSeq = 0;
 const avatarCache = new Map();
 
 async function resolveAvatarDataUrl(url) {
@@ -152,6 +155,27 @@ function connectWebSocket() {
         if (!isCurrent()) return;
         if (reminderPreview && Date.now() < reminderPreview.untilMs && (!msg.mentioned_people || msg.mentioned_people.length === 0)) {
           msg.mentioned_people = [{ ...reminderPreview.person, expires_in_ms: Math.max(100, reminderPreview.untilMs - Date.now()) }];
+        }
+        if (factPreview && Date.now() < factPreview.untilMs && Array.isArray(msg.active_people)) {
+          for (const p of msg.active_people) {
+            let chosen = factPreview.chosenByProfileId.get(p.profile_id);
+            if (!chosen) {
+              const prof = factPreview.profilesById.get(p.profile_id)
+                || Array.from(factPreview.profilesById.values()).find((x) => x.name?.toLowerCase() === p.name?.toLowerCase());
+              const facts = (prof?.facts || []).map((f) => f.display_text).filter(Boolean);
+              if (facts.length > 0) {
+                const text = facts[Math.floor(Math.random() * facts.length)];
+                chosen = { fact_id: `debug-fact-${factPreview.seq}-${p.profile_id}`, display_text: text, photo_url: null };
+                factPreview.chosenByProfileId.set(p.profile_id, chosen);
+              }
+            }
+            if (chosen) {
+              const existing = Array.isArray(p.highlighted_facts) ? p.highlighted_facts : [];
+              if (!existing.some((f) => f.fact_id === chosen.fact_id)) {
+                p.highlighted_facts = [...existing.slice(-1), chosen];
+              }
+            }
+          }
         }
         sendToHud({ type: "HUD_UPDATE", payload: msg, wsState: "Connected" });
       } else if (msg.type === "error") {
@@ -595,6 +619,109 @@ previewBtn.addEventListener("click", async () => {
         processing_mode: "100% LOCAL (MOCKUP)",
         faces_detected: 2,
         self_filtered: true,
+      },
+    },
+  });
+});
+
+randomFactBtn.addEventListener("click", async () => {
+  let targetTabId = activeTabId;
+  if (!targetTabId) {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    targetTabId = tab?.id ?? null;
+    activeTabId = targetTabId;
+  }
+  if (!targetTabId) return;
+
+  await chrome.scripting
+    .executeScript({ target: { tabId: targetTabId }, files: ["hud.js"] })
+    .catch(() => {});
+
+  const fallbackProfiles = [
+    {
+      id: "mockup-timur",
+      name: "Timur",
+      relationship: "Friend of Jafar",
+      facts: [
+        { display_text: "Lives in Munich" },
+        { display_text: "Has a girlfriend named Laura" },
+        { display_text: "Has a peanut allergy" },
+      ],
+      photos: [],
+    },
+    {
+      id: "mockup-jafar",
+      name: "Jafar",
+      relationship: "Your Grandson",
+      facts: [
+        { display_text: "Recently bought a new car" },
+        { display_text: "Studying in Munich" },
+      ],
+      photos: [],
+    },
+  ];
+
+  let profiles = fallbackProfiles;
+  try {
+    const res = await fetch("http://localhost:8000/api/profiles");
+    if (res.ok) {
+      const data = await res.json();
+      if (Array.isArray(data) && data.length > 0) profiles = data;
+    }
+  } catch {
+    // Fallback to static Timur/Jafar facts if backend is offline.
+  }
+
+  const profilesById = new Map(profiles.map((p) => [p.id, p]));
+  factPreviewSeq += 1;
+  factPreview = {
+    seq: factPreviewSeq,
+    profilesById,
+    chosenByProfileId: new Map(),
+    untilMs: Date.now() + 8000,
+  };
+
+  if (mediaStream) return; // Live WS updates will pick the fact for whichever person's face embedding is active.
+
+  const withFacts = profiles.filter((p) => !p.is_self && Array.isArray(p.facts) && p.facts.length > 0);
+  const chosenProfile = withFacts[Math.floor(Math.random() * withFacts.length)] || fallbackProfiles[0];
+  const factText = chosenProfile.facts[Math.floor(Math.random() * chosenProfile.facts.length)].display_text;
+  let avatarUrl = null;
+  if (chosenProfile.photos?.length) {
+    avatarUrl = await resolveAvatarDataUrl(`http://localhost:8000${chosenProfile.photos[0].url}`);
+  }
+
+  sendToHud({
+    type: "HUD_UPDATE",
+    wsState: "Random Fact Preview",
+    payload: {
+      type: "context_update",
+      active_people: [
+        {
+          profile_id: chosenProfile.id,
+          name: chosenProfile.name,
+          relationship: chosenProfile.relationship || "",
+          initials: (chosenProfile.name || "?").slice(0, 2).toUpperCase(),
+          avatar_url: avatarUrl,
+          last_spoken_human: null,
+          conversation_starters: [],
+          face_box: { x: 0.38, y: 0.24, w: 0.22, h: 0.34 },
+          highlighted_facts: [
+            {
+              fact_id: `debug-fact-${factPreviewSeq}-${chosenProfile.id}`,
+              display_text: factText,
+              photo_url: null,
+              expires_in_ms: 8000,
+            },
+          ],
+        },
+      ],
+      telemetry: {
+        vision_latency_ms: 28,
+        asr_latency_ms: 145,
+        processing_mode: "100% LOCAL (FACT DEBUG)",
+        faces_detected: 1,
+        self_filtered: false,
       },
     },
   });
