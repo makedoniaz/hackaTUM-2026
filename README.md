@@ -1,45 +1,134 @@
-# hackaTUM-2026
+# Anchor — Local Cognitive Memory Engine
 
-Run/test commands: see `AGENTS.md` → Project commands.
+**100% local, privacy-first memory companion for live video calls** — built at **hackaTUM 2026** for people living with early-stage Alzheimer's or dementia and their caregivers.
 
-## Speech recognition (live ASR)
+> *Assistive communication tool, not a medical device. All recognition, speech transcription, and memory extraction run strictly on-device with zero cloud APIs.*
 
-100% local. Default model: **NVIDIA Parakeet-TDT 0.6B v2** (English) via `onnx-asr`, int8 on the CPU
-(no GPU needed, so the GPU stays free for face recognition). Chosen in T-31 by benchmark (see issue #31).
+![Anchor live video call HUD](showcase/assets/call-demo.jpg)
 
-**One-time download** (about 650 MB, then fully offline; models live in the Hugging Face cache):
+---
 
-```
+## What Anchor Does
+
+- **Face-anchored identity cues:** Recognises enrolled family members and carers during any browser video call (Google Meet, Zoom web, etc.) and displays a calm Liquid Glass identity pill anchored beside their face.
+- **Live speech-triggered reminders:** Listens locally in real time and surfaces relevant caregiver-approved facts when topics come up, plus `"Do you remember …?"` photo cards when another family member is mentioned by name.
+- **Special-day notifications:** Surfaces upcoming and same-day birthdays and holidays automatically when a call starts.
+- **Caregiver-approved memory updates:** After a call ends, a local LLM (`gemma4` via Ollama) proposes concise new facts for the caregiver to approve or dismiss — nothing is ever written automatically.
+- **Second-brain Memory Graph:** Visualises people, facts, and relationships in an interactive caregiver dashboard.
+
+---
+
+## Caregiver Dashboard
+
+### People Directory
+![Caregiver Dashboard — People Directory](showcase/screens/dashboard-people.png)
+
+### Interactive Memory Graph ("Second Brain")
+| Full Memory Graph | Focused Person & Connections |
+|---|---|
+| ![Memory Graph overview](showcase/screens/dashboard-graph.png) | ![Memory Graph focused view](showcase/screens/dashboard-graph-focus.png) |
+
+### Birthday & Holiday Calendar
+![Caregiver Dashboard — Calendar](showcase/screens/dashboard-calendar.png)
+
+---
+
+## Privacy & Architecture
+
+| Component | Implementation | Privacy Guarantee |
+|---|---|---|
+| **Chrome Extension (MV3)** | `extension/` (`tabCapture` + Shadow DOM Liquid Glass HUD + `offscreen` capture) | Streams call tab video/audio only to `127.0.0.1:8000`; clean mode captures invisibly with no side panel |
+| **Face Recognition** | InsightFace (`buffalo_l`) + in-RAM cosine index (`backend/app/vision.py`) | Face enrolment photos are converted to 512-d embeddings and immediately discarded; unknown faces are never logged; self-view faces are silently filtered |
+| **Live Speech Recognition** | NVIDIA Parakeet-TDT 0.6B v2 int8 on CPU via `onnx-asr` (`backend/app/asr.py`) | Audio and transcripts live in RAM only and are wiped on call end |
+| **Post-Call Extraction** | Local Ollama (`gemma4`, `backend/app/extraction.py`) | Runs offline; outputs land in `pending_updates` for human caregiver approval |
+| **Storage** | SQLite + local memory photos in gitignored `data/` (`contracts/schema.sql`) | Zero external network calls; zero telemetry |
+
+---
+
+## Quick Start
+
+### 1. Backend setup (Python 3.11)
+
+```bash
 cd backend
+python3.11 -m venv .venv
+
+# macOS / Linux
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m app.asr download          # one-time ~650 MB Parakeet model download
+
+# Windows
 .venv/Scripts/python -m pip install -r requirements.txt
-.venv/Scripts/python -m app.asr download                  # the default model
-.venv/Scripts/python -m app.asr download large-v3-turbo   # optional extra models for the Speech test page
+.venv/Scripts/python -m app.asr download
 ```
 
-Set `HF_HUB_OFFLINE=1` to guarantee no network access at all after the download.
+*(Optional for post-call fact extraction)* Install [Ollama](https://ollama.com/) and pull the default model:
+```bash
+ollama pull gemma4
+```
 
-**Configuration** (environment variables, read at backend start):
+### 2. Run the backend
+
+```bash
+cd backend
+
+# Clean mode (default — extension captures invisibly with no side panel)
+.venv/bin/python -m app
+
+# Debug mode (opens the right-hand Chrome extension debug side panel)
+.venv/bin/python -m app --debug
+```
+
+*(On Windows, replace `.venv/bin/python` with `.venv/Scripts/python`.)*
+
+- **Caregiver Dashboard:** `http://127.0.0.1:8000/caregiver/`
+- **Speech Test Page:** `http://127.0.0.1:8000/caregiver/#/asr-test`
+- **Health Check:** `http://127.0.0.1:8000/health`
+
+### 3. Load the Chrome Extension
+
+1. Open `chrome://extensions` and enable **Developer mode**.
+2. Click **Load unpacked** and select the `extension/` folder (no build step).
+3. Join any browser video call and click the **Anchor** toolbar icon to start (click **End Call** in the HUD or click the toolbar icon again to stop).
+
+### 4. Run the test suite
+
+```bash
+cd backend
+.venv/bin/python -m pytest
+```
+
+---
+
+## Repository Structure
+
+```text
+├── backend/          # FastAPI WebSocket + REST server, InsightFace vision, Parakeet ASR, Ollama extraction, pytest suite
+├── extension/        # Chrome MV3 extension (Liquid Glass Shadow DOM HUD, offscreen capture, debug side panel)
+├── dashboard/        # Zero-build Caregiver Dashboard (People, Memory Graph, Add Person, Pending Updates, Calendar, Speech Test)
+├── contracts/        # Single source of truth: SQLite schema (schema.sql), WebSocket JSON schema, REST/WS contract
+├── showcase/         # Static showcase site (index.html), interactive mock Memory Graph (graph.html), pitch deck (pitch.html)
+├── pitch/            # Pitch script (pitch.md) and dementia research notes (research.md)
+└── scripts/          # Replay and ASR benchmark scripts
+```
+
+---
+
+## Speech Recognition Configuration
+
+Set `HF_HUB_OFFLINE=1` after the one-time download to guarantee fully offline operation.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `CME_ASR_MODEL` | `parakeet-tdt-0.6b-v2` | `parakeet-tdt-0.6b-v2`, or any faster-whisper model: `large-v3-turbo`, `distil-large-v3`, `small.en`, `base.en` |
-| `CME_ASR_DEVICE` | `auto` | faster-whisper only: `auto` (CUDA if it works, else CPU), `cuda`, `cpu`. Parakeet always runs on the CPU. |
+| `CME_ASR_MODEL` | `parakeet-tdt-0.6b-v2` | `parakeet-tdt-0.6b-v2`, or any `faster-whisper` model (`large-v3-turbo`, `distil-large-v3`, `small.en`, `base.en`) |
+| `CME_ASR_DEVICE` | `auto` | `faster-whisper` only (`auto`, `cuda`, `cpu`). Parakeet always runs int8 on CPU. |
+| `CME_OLLAMA_MODEL` | `gemma4` | Local Ollama model used for post-call fact extraction |
+| `CME_DEBUG` | `0` | Set to `1` (or pass `--debug` to `python -m app`) to open the extension's debug side panel |
 
-**Optional GPU for faster-whisper models** (Windows): CTranslate2 needs cuBLAS 12 and cuDNN 9, e.g.
-`pip install nvidia-cublas-cu12==12.9.2.10 nvidia-cudnn-cu12==9.28.1.4` (≈1.5 GB, not in requirements.txt).
-The backend finds the DLLs automatically. Without them, faster-whisper models fall back to the CPU.
+**Streaming pipeline** (`backend/app/asr.py`): an energy endpointer splits audio into utterances (`MIN_RMS = 60`, 30 ms frames). Every `1.0 s` the open utterance is re-transcribed for low-latency live keyword & name matching; a `0.6 s` pause (or `10 s` cap) finalises it into the in-RAM transcript. Benchmark locally with `scripts/asr_benchmark.py`.
 
-**Streaming pipeline** (`backend/app/asr.py`, shared by the live call and the Speech test page): an
-energy endpointer splits audio into utterances. Every `STEP_SECONDS` = 1.0 s the whole open utterance is
-re-transcribed (partial hypothesis, used for live keyword highlights); a pause of `END_SILENCE_SECONDS` =
-0.6 s or `MAX_UTTERANCE_SECONDS` = 10 s (cut at the quietest frame) finalises it into the transcript.
-Frames (30 ms) with int16 RMS below `MIN_RMS` = 60 count as silence and are never sent to the model.
-Hotwords (the keywords of the people on screen) bias faster-whisper natively; for Parakeet, near-miss
-spellings of keywords of 5+ letters are snapped to the keyword (e.g. "Lucas" → "Lukas").
+---
 
-**Speech test page**: caregiver dashboard → *Speech test* (`http://localhost:8000/caregiver/#/asr-test`).
-Talk into the microphone or play an audio file and watch the transcript, per-chunk latency, model/device
-and keyword hits; switch models at runtime to compare. Nothing is recorded or saved.
+## Team
 
-**Benchmark**: `scripts/asr_benchmark.py` streams 16 kHz mono WAV files (with a `.txt` reference next
-to each) through the same pipeline and prints WER and per-step latency.
+Built at **hackaTUM 2026** by **Jafar** & **Timur** (Technical University of Munich).

@@ -1,2 +1,8 @@
+.DS_Store
 data/
+images/
 showcase/assets/videos/
+showcase/clips/
+showcase/videos/
+*.mov
+*.MOV
