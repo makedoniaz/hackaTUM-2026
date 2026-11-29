@@ -876,6 +876,18 @@
       aspect-ratio: 2674 / 1980;
     }
 
+    /* Video slides alternate sides (5 right, 6 left, 7 right, 8 left, 9 right): .is-flipped puts the
+       video column first. */
+    .people-split.is-flipped {
+      grid-template-columns: auto minmax(0, 1fr);
+    }
+    .split-2.is-flipped {
+      grid-template-columns: 1.1fr 0.9fr;
+    }
+    .is-flipped > figure {
+      order: -1;
+    }
+
     /* ===========================================
        WHAT ANCHOR DOES: 3 FEATURE ROWS + DEMO STILL
        =========================================== */
@@ -1058,50 +1070,60 @@
       font-weight: 600;
     }
 
-    .imc-charity-row {
-      padding: 28px 34px;
-      border-radius: 24px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 28px;
-    }
-    .imc-charity-row img {
-      height: 54px;
+    .imc-logo {
+      align-self: flex-start;
+      height: 50px;
       width: auto;
       object-fit: contain;
       filter: brightness(0) invert(1);
+      opacity: 0.9;
     }
-    .imc-charity-meta {
-      font-size: 19px;
-      color: var(--ink-2);
-      line-height: 1.4;
-    }
-    .imc-charity-meta strong {
-      display: block;
-      color: var(--ink);
-      font-size: 22px;
-      font-weight: 600;
-      margin-bottom: 4px;
-    }
-
-    .pillar-strip {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
+    /* How the support happened: three plain numbered lines (no cards). */
+    .imc-steps {
+      display: flex;
+      flex-direction: column;
       gap: 16px;
     }
-    .pillar {
-      padding: 20px 22px;
-      border-radius: 18px;
-      border: 1px solid var(--line);
-      background: rgba(255, 255, 255, 0.03);
-      text-align: center;
-    }
-    .pillar strong {
-      display: block;
-      font-size: 19px;
-      font-weight: 600;
+    .imc-step {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      font-size: 23px;
+      line-height: 1.35;
       color: var(--ink);
+    }
+    .imc-step-num {
+      flex: none;
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: 1px solid var(--glass-border);
+      display: grid;
+      place-items: center;
+      font-size: 17px;
+      font-weight: 600;
+      color: var(--ink-2);
+    }
+    .imc-figures {
+      display: flex;
+      gap: 56px;
+      padding-top: 28px;
+      border-top: 1px solid var(--line);
+    }
+    .imc-figure {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .imc-figure-num {
+      font-size: 44px;
+      font-weight: 600;
+      letter-spacing: -0.03em;
+      color: var(--ink);
+    }
+    .imc-figure-label {
+      font-size: 19px;
+      color: var(--ink-2);
     }
 
     /* ===========================================
@@ -1473,32 +1495,25 @@
                   Through IMC’s <strong>Make Your Mark</strong> program, the
                   <strong>IMC Charitable Foundation</strong> has supported <strong>Alzheimer Nederland</strong>.
                 </p>
+                <img class="imc-logo" src="assets/logos/alzheimer-nederland.svg" alt="Alzheimer Nederland" />
 
-                <div class="imc-charity-row glass-card">
-                  <div class="imc-charity-meta">
-                    <strong>Precedent in Action</strong>
-                    Supported via Make Your Mark
-                  </div>
-                  <img src="assets/logos/alzheimer-nederland.svg" alt="Alzheimer Nederland" />
+                <!-- Plain divs/spans on purpose (no p/.stat-*): keeps the inline editor's index unchanged. -->
+                <div class="imc-steps">
+                  <div class="imc-step"><span class="imc-step-num">1</span><span>IMC employees nominate a charity they care about</span></div>
+                  <div class="imc-step"><span class="imc-step-num">2</span><span>Colleagues and the local committee vote</span></div>
+                  <div class="imc-step"><span class="imc-step-num">3</span><span>The foundation funds the winners, Alzheimer Nederland among them</span></div>
                 </div>
 
-                <div class="pillar-strip">
-                  <div class="pillar">
-                    <strong>Employee-led</strong>
-                  </div>
-                  <div class="pillar">
-                    <strong>Direct grants</strong>
-                  </div>
-                  <div class="pillar">
-                    <strong>Free software</strong>
-                  </div>
+                <div class="imc-figures">
+                  <div class="imc-figure"><span class="imc-figure-num">2%</span><span class="imc-figure-label">of each office’s profits, every year</span></div>
+                  <div class="imc-figure"><span class="imc-figure-num">~€30M</span><span class="imc-figure-label">to 200+ organisations in 2025</span></div>
                 </div>
               </div>
             </div>
           </div>
 
           <footer class="slide-foot reveal d5">
-            <span>Public record: fondseninnederland.nl · Office photo: IMC · Shared mission, no endorsement implied</span>
+            <span>Sources: fondseninnederland.nl · imc.com (Giving Back) · Office photo: IMC · No endorsement implied</span>
             <span>hackaTUM 2026</span>
           </footer>
         </div>
@@ -1546,7 +1561,7 @@
 
           <div class="people-split">
             <div class="people-panel">
-              <span class="people-title call-reveal d2">Every face,<br /><em>with a name.</em></span>
+              <span class="people-title call-reveal d2">Every face,<br /><em>named.</em></span>
               <div class="people-point glass-card call-reveal d3">
                 <span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>
                 <div><span class="people-point-title">Recognises family and friends</span><span class="people-point-sub">A name and who they are, right beside their face</span></div>
@@ -1593,9 +1608,9 @@
             </span>
           </div>
 
-          <div class="people-split">
+          <div class="people-split is-flipped">
             <div class="people-panel">
-              <span class="people-title reveal d2">Talk about someone.<br /><em>See who they are.</em></span>
+              <span class="people-title reveal d2">Every name,<br /><em>a face.</em></span>
               <div class="people-point glass-card reveal d3">
                 <span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span>
                 <div><span class="people-point-title">Hears who you talk about</span><span class="people-point-sub">“Laura” comes up in the conversation</span></div>
@@ -1646,7 +1661,7 @@
 
           <div class="people-split">
             <div class="people-panel">
-              <span class="people-title reveal d2">The little things,<br /><em>remembered.</em></span>
+              <span class="people-title reveal d2">Every detail,<br /><em>remembered.</em></span>
               <div class="people-point glass-card reveal d3">
                 <span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span>
                 <div><span class="people-point-title">Listens for what matters</span><span class="people-point-sub">“New York” or “football” comes up on the call</span></div>
@@ -1743,7 +1758,7 @@
             </span>
           </div>
 
-          <div class="split-2 tree-split">
+          <div class="split-2 tree-split is-flipped">
             <div>
               <h2 class="headline reveal d2">A second brain,<br /><em>grown by family.</em></h2>
               <div class="feature-stack">
@@ -1784,7 +1799,7 @@
            PRINCIPLES + WHAT'S NEXT: local only, never guesses; then smart glasses.
            Same tree.mp4 in the same spot as the previous slide; it continues where it was.
            =========================================== -->
-      <section class="slide" id="slide-principles" aria-label="Private by design, and smart glasses next">
+      <section class="slide" id="slide-principles" aria-label="Private by design">
         <div class="ambient" aria-hidden="true"></div>
         <div class="slide-inner">
           <div class="topbar reveal d1">
@@ -1797,7 +1812,7 @@
 
           <div class="split-2 tree-split">
             <div>
-              <h2 class="headline reveal d2">Private by design.<br /><em>Glasses next.</em></h2>
+              <h2 class="headline reveal d2"><em>Private</em> by design.</h2>
               <div class="feature-stack">
                 <div class="feature-row glass-card reveal d3">
                   <span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>
@@ -2425,6 +2440,10 @@
       return { next, reset, slide };
     })();
 
+    // Slide crossfade length (.slide transition is 480ms) plus a little margin: videos on a slide that
+    // is being left are reset only after this, so their last picture stays while it fades out.
+    const SLIDE_FADE_MS = 560;
+
     /* ===========================================
        FRAMED VIDEO SLIDES (important people, facts): idle → playing → ended (holds its last frame).
        No inner steps: enter() on arriving, reset() on leaving.
@@ -2468,6 +2487,7 @@
       const slides = Array.from(document.querySelectorAll('.slide')).filter((s) => s.querySelector('.tree-video'));
       const videoOf = (s) => s.querySelector('.tree-video');
       let current = null;   // the tree slide that is active right now, if any
+      let rewindTimer = 0;
 
       const markMissing = (v) => { v.closest('.tree-shot').dataset.missing = ''; };
       const isMissing = (v) => !!v.error || v.networkState === HTMLMediaElement.NETWORK_NO_SOURCE;
@@ -2484,7 +2504,12 @@
         const prev = current;
         current = next;
         slides.forEach((s) => { if (s !== next) videoOf(s).pause(); });
-        if (!next) return;
+        if (!next) {
+          // Left the tree slides: rewind once they've faded out, so coming back doesn't show the old frame first.
+          clearTimeout(rewindTimer);
+          rewindTimer = setTimeout(() => { if (!current) slides.forEach((s) => { try { videoOf(s).currentTime = 0; } catch {} }); }, SLIDE_FADE_MS);
+          return;
+        }
         const v = videoOf(next);
         try { v.currentTime = prev ? videoOf(prev).currentTime : 0; } catch {}
         const p = v.play();
@@ -2603,6 +2628,7 @@
       showSlide(index, forcePlay = false) {
         const next = Math.max(0, Math.min(index, this.slides.length - 1));
         const changed = next !== this.currentSlide || forcePlay;
+        const from = this.slides[this.currentSlide];
         const to = this.slides[next];
         this.currentSlide = next;
 
@@ -2617,13 +2643,19 @@
         document.body.classList.toggle('call-active', to === callDemo.slide);
 
         if (changed) {
-          // Entering or leaving the call demo always starts it from black, silent; the framed video
-          // slides restart their video on entry.
-          callDemo.reset();
-          videoSlides.forEach((v) => {
-            v.reset();
-            if (to === v.slide) v.enter();
-          });
+          // The slide being left keeps its picture while it fades out (no jump to the first frame);
+          // it is reset once it's gone, unless it became active again in the meantime.
+          if (from !== to) {
+            setTimeout(() => {
+              if (from.classList.contains('active')) return;
+              if (from === callDemo.slide) callDemo.reset();
+              videoSlides.forEach((v) => { if (from === v.slide) v.reset(); });
+            }, SLIDE_FADE_MS);
+          }
+          // Entering the call demo always starts it from black, silent; the framed video slides
+          // (re)start their video on entry.
+          if (to === callDemo.slide) callDemo.reset();
+          videoSlides.forEach((v) => { if (to === v.slide) v.enter(); });
           if (this.currentSlide === 0) {
             anchorIntro.play();
           } else {
