@@ -539,7 +539,8 @@
 
     /* ===========================================
        CALL DEMO SLIDE: black → incoming call (ringtone) → Accept → recorded demo video
-       States live on the slide: data-state="idle" | "ringing" | "playing" | "ended" | "missing"
+       → [next] video slides left (frozen on its current frame) and two take-away points appear
+       States live on the slide: data-state="idle" | "ringing" | "playing" | "ended" | "summary" | "missing"
        =========================================== */
     #slide-call,
     #slide-call .slide-inner {
@@ -594,9 +595,57 @@
       opacity: 0.85;
     }
     #slide-call[data-state="playing"] .call-vignette,
-    #slide-call[data-state="ended"] .call-vignette {
+    #slide-call[data-state="ended"] .call-vignette,
+    #slide-call[data-state="summary"] .call-vignette {
       opacity: 1;
     }
+
+    /* Summary step: the frozen video shrinks a little and glides to the left (visual box 1028×805,
+       left edge at 96px); the right side gets the two take-aways. The glow dims so the text reads. */
+    #slide-call[data-state="summary"] .call-video {
+      opacity: 1;
+      transform: translateX(-350px) scale(0.78);
+      transition: transform 1300ms var(--ease-out-expo);
+    }
+    #slide-call[data-state="summary"] .call-ambient {
+      opacity: 0.45;
+    }
+    .call-points {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 1196px;
+      width: 628px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 28px;
+      pointer-events: none;
+    }
+    .call-point {
+      padding: 30px 34px;
+      border-radius: 26px;
+      display: flex;
+      align-items: center;
+      gap: 28px;
+      opacity: 0;
+      transform: translateX(48px);
+      transition: opacity 300ms ease, transform 300ms ease;
+    }
+    .call-point-title {
+      font-size: 38px;
+      font-weight: 600;
+      line-height: 1.18;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+    #slide-call[data-state="summary"] .call-point {
+      opacity: 1;
+      transform: none;
+      transition: opacity 900ms var(--ease-out-expo), transform 1100ms var(--ease-out-expo);
+    }
+    #slide-call[data-state="summary"] .call-point:nth-child(1) { transition-delay: 450ms; }
+    #slide-call[data-state="summary"] .call-point:nth-child(2) { transition-delay: 700ms; }
 
     /* Incoming call: a slow, calm entrance. The parts fade in one after another
        (label → photo → name → relation → buttons, ~2 s in total); leaving is quick. */
@@ -1383,7 +1432,8 @@
 
       <!-- ===========================================
            CALL DEMO: pitch black → [next key] ringtone + incoming call → [click Accept or next key]
-           the recorded demo video plays full-slide → [next key] next slide.
+           the recorded demo video plays full-slide → [next key] the video freezes on its current frame,
+           slides left and two take-aways appear on the right → [next key] next slide.
            The video is NOT in git (assets/videos/ is gitignored): copy recognition.mp4 there on the
            presentation laptop. Open the deck via file:// (or a server with Range support) so it can seek.
            =========================================== -->
@@ -1406,6 +1456,19 @@
               <span class="call-action-circle"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="13" height="12" rx="3"/><path d="M15.5 10.5 22 7v10l-6.5-3.5z"/></svg></span>
               Accept
             </button>
+          </div>
+        </div>
+
+        <!-- Plain divs/spans on purpose: the inline editor indexes h2/p/.feature-row elements, so these
+             stay out of its index and saved edits on later slides keep their positions. -->
+        <div class="call-points" aria-hidden="true">
+          <div class="call-point glass-card">
+            <span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>
+            <span class="call-point-title">Recognises family and acquaintances</span>
+          </div>
+          <div class="call-point glass-card">
+            <span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span>
+            <span class="call-point-title">Reminds what’s important</span>
           </div>
         </div>
 
@@ -2036,7 +2099,7 @@
     })();
 
     /* ===========================================
-       CALL DEMO SLIDE: black → ringing → playing (→ ended)
+       CALL DEMO SLIDE: black → ringing → playing (→ ended) → summary
        next() returns true while it consumes the "next" key itself.
        =========================================== */
     const callDemo = (() => {
@@ -2124,6 +2187,11 @@
         stopRing();
         setState('idle');
       }
+      // Freeze the video where it is (last frame if it already ended; never rewind) and slide it left.
+      function summarise() {
+        video.pause();
+        setState('summary');
+      }
       function reset() {
         stopRing();
         video.pause();
@@ -2134,6 +2202,7 @@
       function next() {
         if (state() === 'idle') { ring(); return true; }
         if (state() === 'ringing') { accept(); return true; }
+        if (state() === 'playing' || state() === 'ended') { summarise(); return true; }
         return false;
       }
 

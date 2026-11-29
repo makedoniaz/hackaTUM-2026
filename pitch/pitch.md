@@ -23,7 +23,7 @@ If it's missing, both slides show a calm "Memory Graph" placeholder in the same 
 | 0:12 – 0:50 | 2 · Memory fades. Connection shouldn't. | A | Personal story |
 | 0:50 – 1:05 | 3 · Not one family. Millions. | A | World + Germany figures |
 | 1:05 – 1:27 | 4 · IMC: Turning giving into daily dignity | B | IMC already supports Alzheimer's causes → **"…so, for IMC's challenge, we built this."** |
-| 1:27 – 1:52 | 5 · *(pitch black)* incoming call → demo video | B | Next → ringtone + call from Jafar → click **Accept** → 13 s video |
+| 1:27 – 1:52 | 5 · *(pitch black)* incoming call → demo video | B | Next → ringtone + call from Jafar → click **Accept** → 13 s video → next → video slides left, two take-aways |
 | 1:52 – 2:14 | 6 · What Anchor does | B | Recognise · recall · remind, plus why it's safe |
 | 2:14 – 2:32 | 7 · A second brain, grown by family. | A or B | Caregiver side: Memory Graph, add people, learns from calls (tree video) |
 | 2:32 – 2:50 | 8 · Private by design. Glasses next. | A or B | Local only, no face photos, never guesses; next: smart glasses (same video carries on) |
@@ -35,7 +35,11 @@ If it's missing, both slides show a calm "Memory Graph" placeholder in the same 
 2. Press **next** (arrow, space or clicker): the ringtone starts and the incoming call fades in slowly over about 2 s
    (label → photo → name → "Your grandson" → buttons).
 3. **Click Accept** (or press next again): the ringtone stops and the demo video fades in, framed, with a soft glow of its own colours at the sides.
-4. Press **next** to go on to "What Anchor does" (works mid-video too). Going back to slide 5 always resets it to black.
+4. Press **next** once the video is over: the video stays on its last frame and glides to the left, and two points
+   fade in on the right: **Recognises family and acquaintances** · **Reminds what's important**.
+   The video never moves on by itself: when it ends it just holds its last frame until you press next.
+   Pressing next *mid-video* does the same step: the video pauses on the current frame (sound stops) and slides left.
+5. Press **next** again to go on to "What Anchor does". Going back to slide 5 always resets it to black.
 
 Decline stops the ringing and goes back to black, so you can restart the moment if you need to.
 
@@ -106,7 +110,11 @@ Slide 6 does the explaining, so the demo only needs a few words.
 > *(video plays: let it breathe; if there's no speech in it, at most:)*
 > "There's her grandson, and Anchor quietly tells her who it is. And now his friend walks in…"
 
-Press **next** right after the video ends.
+Press **next** right after the video ends: the video slides left and the two points appear. Read them out:
+
+> **B:** "Anchor **recognises family and acquaintances**, and it **reminds her what's important**."
+
+Then press **next** for slide 6.
 
 ## Slide 6: What Anchor does (B, ~22 s)
 
