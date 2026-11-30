@@ -13,11 +13,25 @@ wrangler whoami 2>&1 | grep -q "You are logged in" || { echo "Not logged in to C
 
 OUT="$(mktemp -d)"
 trap 'rm -rf "$OUT"' EXIT
-git ls-files -- index.html app.js content.js styles.css graph.html graph/ \
-    assets/call-demo.jpg assets/imc-office.jpg assets/logos/ assets/members/ assets/fonts/ | while read -r f; do
+git ls-files -- index.html app.js content.js styles.css graph.html graph/ pitch.html QR.jpeg \
+    assets/call-demo.jpg assets/imc-office.jpg assets/logos/ assets/members/ assets/fonts/ assets/widgets/ | while read -r f; do
   mkdir -p "$OUT/$(dirname "$f")"
   cp "$f" "$OUT/$f"
 done
+
+# Include gitignored pitch videos when present locally and under Cloudflare Pages' 25 MiB limit.
+if [ -d assets/videos ]; then
+  for v in assets/videos/*.mp4; do
+    [ -f "$v" ] || continue
+    size=$(wc -c < "$v")
+    if [ "$size" -le 26214400 ]; then
+      mkdir -p "$OUT/assets/videos"
+      cp "$v" "$OUT/$v"
+    else
+      echo "Skipping $v ($size bytes > 25 MiB Cloudflare Pages limit)" >&2
+    fi
+  done
+fi
 echo "Deploying $(find "$OUT" -type f | wc -l) files to project '$PROJECT'"
 
 # wrangler is a Windows Node binary under Git Bash, so it needs a Windows path.
