@@ -107,18 +107,24 @@
 
     /* 7. Print one fixed-size slide per page */
     @media print {
+      @page {
+        size: 1920px 1080px;
+        margin: 0;
+      }
       html,
       body {
         width: 1920px;
         height: auto;
         overflow: visible;
-        background: #fff;
+        background: #07080c !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
       }
 
       .deck-viewport {
         position: static;
         overflow: visible;
-        background: #fff;
+        background: #07080c !important;
       }
 
       .deck-stage {
@@ -135,10 +141,45 @@
         visibility: visible !important;
         opacity: 1 !important;
         pointer-events: auto !important;
+        contain: none !important;
         width: 1920px;
         height: 1080px;
         break-after: page;
         page-break-after: always;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+
+      .reveal {
+        opacity: 1 !important;
+        transform: none !important;
+        transition: none !important;
+      }
+
+      /* Slide 1: flatten 3D drum so Anchor pill prints crisply */
+      .wheel-viewport {
+        -webkit-mask-image: none !important;
+        mask-image: none !important;
+        perspective: none !important;
+      }
+      .wheel-drum {
+        transform-style: flat !important;
+      }
+      .wheel-item {
+        visibility: hidden !important;
+        opacity: 0 !important;
+      }
+      .wheel-item[data-anchor="true"] {
+        visibility: visible !important;
+        opacity: 1 !important;
+        transform: none !important;
+      }
+
+      /* Call demo slide: show Jafar's incoming call screen instead of idle black */
+      #slide-call .incoming,
+      #slide-call .incoming > * {
+        opacity: 1 !important;
+        transform: none !important;
       }
 
       .slide:last-child {
@@ -150,7 +191,10 @@
         display: none !important;
       }
 
-      .deck-controls {
+      .deck-controls,
+      .progress-bar,
+      .edit-hotzone,
+      .edit-toggle {
         display: none !important;
       }
     }
@@ -2103,6 +2147,7 @@
         img.decoding = 'async';
         wrap.appendChild(img);
         if (idx === TARGET_INDEX) {
+          el.dataset.anchor = 'true';
           const sheen = document.createElement('span');
           sheen.className = 'anchor-sheen';
           sheen.setAttribute('aria-hidden', 'true');
